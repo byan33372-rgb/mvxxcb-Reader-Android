@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +85,7 @@ fun ReaderScreen(
     val searchResults by viewModel.searchResults.collectAsState()
     val searchResultsLoading by viewModel.searching.collectAsState()
     val continuousJumpTarget by viewModel.continuousJumpTarget.collectAsState()
+    val systemTime by viewModel.systemTime.collectAsState()
 
     val theme = ReaderThemes.of(state.settings.backgroundTheme)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -209,6 +211,29 @@ fun ReaderScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = maskAlpha)),
+            )
+        }
+
+        // —— 持久状态指示器（2.1.0：左上角章节号 + 右下角系统时间；沉浸模式常驻） ——
+        if (!state.toolbarVisible) {
+            val statusColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            Text(
+                text = "第${state.chapterIndex + 1}章",
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
+            )
+            Text(
+                text = systemTime,
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
             )
         }
 

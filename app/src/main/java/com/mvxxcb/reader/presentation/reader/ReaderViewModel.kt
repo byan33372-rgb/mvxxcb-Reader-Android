@@ -250,6 +250,24 @@ class ReaderViewModel(
     /** 搜索命中跳转（连续模式：章就绪后落位到命中段落；与进度恢复共用 Host scrollToItem 链路） */
     private var pendingSearchJump: SearchHit? = null
 
+    // ———— 系统时间（2.1.0：阅读界面右下角状态指示，30s 更新）————
+
+    private val _systemTime = MutableStateFlow(formatSystemTime())
+    val systemTime: StateFlow<String> = _systemTime.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            while (true) {
+                delay(30_000L)
+                _systemTime.value = formatSystemTime()
+            }
+        }
+    }
+
+    private fun formatSystemTime(): String =
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+
     /** 跳章目标（Host 滚动到该章 Divider 后调 consumeContinuousJumpTarget） */
     private val _continuousJumpTarget = MutableStateFlow<Int?>(null)
     val continuousJumpTarget: StateFlow<Int?> = _continuousJumpTarget.asStateFlow()

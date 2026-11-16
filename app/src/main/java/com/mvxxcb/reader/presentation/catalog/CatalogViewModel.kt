@@ -167,8 +167,19 @@ class CatalogViewModel(
         viewModelScope.launch {
             progressRepository.observeProgress(bookId).collect { progress ->
                 _uiState.update { it.copy(currentChapterId = progress?.chapterId) }
+                // 2.1.1：自动扩展窗口到当前章位置，确保目录打开即定位到当前章
+                expandWindowToChapter(progress?.chapterId)
             }
         }
+    }
+
+    /** 当前章超出已加载窗口时自动扩展（含一页缓冲），保证 scrollToItem 可命中 */
+    private fun expandWindowToChapter(chapterId: Long?) {
+        if (chapterId == null) return
+        val targetIndex = allChapters.indexOfFirst { it.id == chapterId }
+        if (targetIndex < 0 || targetIndex < windowSize) return
+        windowSize = minOf(allChapters.size, targetIndex + WINDOW_PAGE_SIZE)
+        applyWindow()
     }
 
     private fun loadBookTitle() {

@@ -81,6 +81,8 @@ fun ReaderScreen(
     // 2.0 连续阅读（07 §5）：窗口流与恢复/跳章目标
     val chapterWindow by viewModel.chapterWindow.collectAsState()
     val continuousRestoreTarget by viewModel.continuousRestoreTarget.collectAsState()
+    val searchResults by viewModel.searchResults.collectAsState()
+    val searchResultsLoading by viewModel.searching.collectAsState()
     val continuousJumpTarget by viewModel.continuousJumpTarget.collectAsState()
 
     val theme = ReaderThemes.of(state.settings.backgroundTheme)
@@ -90,6 +92,7 @@ fun ReaderScreen(
 
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showBookmarkSheet by remember { mutableStateOf(false) }
+    var showSearchSheet by remember { mutableStateOf(false) }
 
     // —— 一次性事件 → 弱提示（契约 02 §8.6 ReaderEvent） ——
     LaunchedEffect(Unit) {
@@ -229,8 +232,25 @@ fun ReaderScreen(
                 onPrevChapter = viewModel::goToPreviousChapter,
                 onNextChapter = viewModel::goToNextChapter,
                 onOpenCatalog = { onOpenCatalog(state.bookId) },
+                onOpenSearch = { showSearchSheet = true },
                 onOpenSettings = { showSettingsSheet = true },
             )
+
+        // —— 书内全文搜索（契约 v1.2）——
+        SearchSheet(
+            visible = showSearchSheet,
+            searching = searchResultsLoading,
+            results = searchResults,
+            onDismiss = {
+                showSearchSheet = false
+                viewModel.clearSearch()
+            },
+            onSearch = viewModel::searchInBook,
+            onHitSelected = { hit ->
+                showSearchSheet = false
+                viewModel.onSearchHitSelected(hit)
+            },
+        )
         }
 
         // —— 提示 ——

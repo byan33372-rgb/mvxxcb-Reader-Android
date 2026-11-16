@@ -24,4 +24,16 @@ interface ChapterRepository {
      */
     suspend fun appendChapter(bookId: Long, ref: com.mvxxcb.reader.domain.model.ChapterRef):
         com.mvxxcb.reader.common.result.AppResult<com.mvxxcb.reader.domain.model.ChapterMeta>
+
+    /**
+     * 书内全文搜索（契约 v1.2）：仅扫描已缓存章节的正文，按章序返回命中（含上下文片段与
+     * 章内锚点，可直接用于连续阅读恢复定位）。查询词中的 LIKE 通配符由实现转义；
+     * [limit] 限制返回章节数（默认 50），0/负数视为 1。
+     * 失败以 AppResult.Failure 返回（本地查询仅 DB_ERROR）。
+     */
+    suspend fun searchInBook(
+        bookId: Long,
+        query: String,
+        limit: Int = 50,
+    ): com.mvxxcb.reader.common.result.AppResult<List<com.mvxxcb.reader.domain.model.SearchHit>>
 }

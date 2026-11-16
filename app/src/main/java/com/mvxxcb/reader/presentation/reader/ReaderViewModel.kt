@@ -28,6 +28,7 @@ import com.mvxxcb.reader.domain.error.NetworkFailure
 import com.mvxxcb.reader.domain.error.ReaderError
 import com.mvxxcb.reader.domain.error.StateFailure
 import com.mvxxcb.reader.domain.model.Bookmark
+import com.mvxxcb.reader.domain.model.SearchHit
 import com.mvxxcb.reader.domain.model.ChapterMeta
 import com.mvxxcb.reader.domain.model.ContentBlock
 import com.mvxxcb.reader.domain.model.ReaderContent
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface ReaderContentState {
     data object Loading : ReaderContentState
@@ -233,6 +235,21 @@ class ReaderViewModel(
     val continuousRestoreTarget: StateFlow<ContinuousRestoreTarget?> =
         _continuousRestoreTarget.asStateFlow()
 
+    // ———— 书内全文搜索（契约 v1.2）————
+
+    private val _searchResults = MutableStateFlow<List<SearchHit>?>(null)
+
+    /** null = 尚未搜索/已清空；空列表 = 无命中 */
+    val searchResults: StateFlow<List<SearchHit>?> = _searchResults.asStateFlow()
+
+    private val _searching = MutableStateFlow(false)
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
+
+    private var searchJob: Job? = null
+
+    /** 搜索命中跳转（连续模式：章就绪后落位到命中段落；与进度恢复共用 Host scrollToItem 链路） */
+    private var pendingSearchJump: SearchHit? = null
+
     /** 跳章目标（Host 滚动到该章 Divider 后调 consumeContinuousJumpTarget） */
     private val _continuousJumpTarget = MutableStateFlow<Int?>(null)
     val continuousJumpTarget: StateFlow<Int?> = _continuousJumpTarget.asStateFlow()
@@ -352,6 +369,41 @@ class ReaderViewModel(
             return
         }
         switchChapter(chapterIndex)
+    }
+
+    /** 书内全文搜索（契约 v1.2）：仅扫描已缓存章节；解码在 Default 执行 */
+    fun searchInBook(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _searching.value = true
+            val result = withContext(dispatchers.default) {
+                chapterRepository.searchInBook(bookId, q)
+            }
+            _searching.value = false
+            _searchResults.value = result.getOrNull()
+        }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        _searching.value = false
+        _searchResults.value = null
+    }
+
+    /** 点击命中 → 跳到该章并把恢复锚点设为命中段落（连续模式精确落位；滚动/翻页模式仅跳章首，如实简化） */
+    fun onSearchHitSelected(hit: SearchHit) {
+        if (continuousActive) {
+            pendingSearchJump = hit
+            if (_uiState.value.chapterIndex == hit.chapterIndex) {
+                maybeEmitSearchJump(hit.chapterIndex) // 同章：章已就绪，直接落位
+            } else {
+                jumpToChapter(hit.chapterIndex) // 跨章：章就绪后由 maybeEmitSearchJump 落位
+            }
+        } else {
+            switchChapter(hit.chapterIndex)
+        }
     }
 
     fun retryLoad() {
@@ -1178,7 +1230,19 @@ class ReaderViewModel(
                 fraction = progress.inChapterFraction.coerceIn(0.0, 1.0),
             )
             maybeEmitRestoreTarget(chapterIndex)
+            maybeEmitSearchJump(chapterIndex)
         }
+    }
+
+    /** 搜索命中跳转：目标章就绪后把恢复锚点设为命中段落（复用 Host scrollToItem 链路） */
+    private fun maybeEmitSearchJump(chapterIndex: Int) {
+        val hit = pendingSearchJump ?: return
+        if (hit.chapterIndex != chapterIndex) return
+        val entry = _chapterWindow.value.firstOrNull { it.chapterIndex == chapterIndex }
+        if (entry?.state != ContinuousChapterState.READY) return
+        currentAnchorBlockIndex = hit.blockIndex
+        _continuousRestoreTarget.value = ContinuousRestoreTarget(hit.chapterIndex, hit.blockIndex)
+        pendingSearchJump = null
     }
 
     /** 章就绪后把 charOffset/fraction 映射为「首个累计字符 > 锚点」的块序号（二分语义，顺序实现） */

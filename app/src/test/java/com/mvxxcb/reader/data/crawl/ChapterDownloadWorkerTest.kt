@@ -44,7 +44,7 @@ import java.io.File
  * ChapterDownloadWorker 激活改造单测（设计 07 / 任务书 WP-C，19 项采集功能核心路径）：
  * 逐章即时持久化、失败计数与继续（不重试不绕过）、断点续传（已缓存章不重采）、
  * 暂停标志位安全退出 + 继续从剩余清单续采、取消停止、WAITING→RUNNING 对齐、
- * 全成自动 TXT + COMPLETED、失败章 FAILED 不生成 TXT、空目录 FAILED、
+ * 全成自动 TXT + COMPLETED、缺章 FAILED 也生成部分 TXT、空目录 FAILED、
  * 任务不存在 / bookId 冗余校验拒绝。
  */
 @RunWith(RobolectricTestRunner::class)
@@ -189,7 +189,7 @@ class ChapterDownloadWorkerTest {
     }
 
     @Test
-    fun `失败章计数并继续_终态FAILED_不生成TXT`() = runBlocking {
+    fun `失败章计数并继续_终态FAILED_仍生成部分TXT`() = runBlocking {
         val (bookId, ids, urls) = setupBookWithChapters(3)
         val taskId = newTask(bookId, total = 3)
 
@@ -206,9 +206,15 @@ class ChapterDownloadWorkerTest {
         assertEquals(CrawlState.FAILED, task.state)
         assertEquals(2, task.succeededCount)
         assertEquals(1, task.failedCount)
-        assertFalse("FAILED 任务不生成 TXT（07 Q3）", task.txtGenerated)
-        assertNull(task.txtPath)
-        assertFalse(txtFileOf(bookId).exists())
+        // 2.1.0：缺章也生成部分 TXT（isComplete=false），重试失败章后重新生成覆盖
+        assertTrue("FAILED 任务也应生成部分 TXT", task.txtGenerated)
+        assertNotNull(task.txtPath)
+        val txtFile = txtFileOf(bookId)
+        assertTrue(txtFile.exists())
+        val txtBody = txtFile.readText(Charsets.UTF_8)
+        assertTrue("TXT 应包含成功章内容", txtBody.contains("第1章"))
+        assertTrue("TXT 应包含成功章内容", txtBody.contains("第3章"))
+        assertTrue("TXT 应附未采集章节清单", txtBody.contains("未采集章节清单"))
     }
 
     // ———— 断点续传 / 已下载章不重采 ————

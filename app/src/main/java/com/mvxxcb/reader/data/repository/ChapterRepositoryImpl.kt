@@ -8,6 +8,7 @@ import com.mvxxcb.reader.data.db.AppDatabase
 import com.mvxxcb.reader.data.db.dao.ChapterDao
 import com.mvxxcb.reader.data.db.entities.ChapterEntity
 import com.mvxxcb.reader.data.mapper.ContentBlockCodec
+import com.mvxxcb.reader.domain.model.SearchHit
 import com.mvxxcb.reader.data.mapper.toDomain
 import com.mvxxcb.reader.data.util.SourceUrlNormalizer
 import com.mvxxcb.reader.data.util.TitleFingerprint
@@ -189,6 +190,31 @@ class ChapterRepositoryImpl(
             logger.e(TAG, "appendChapter 失败 bookId=$bookId", e)
             AppResult.Failure(ReaderError.Storage(StorageFailure.DB_ERROR, "appendChapter failed", e))
         }
+    }
+
+    override suspend fun searchInBook(
+        bookId: Long,
+        query: String,
+        limit: Int,
+    ): AppResult<List<SearchHit>> = try {
+        val rows = chapterDao.searchInBook(bookId, SearchSnippets.escapeForLike(query), maxOf(1, limit))
+        val hits = rows.mapNotNull { row ->
+            val blocks = ContentBlockCodec.blocksFromJson(row.content) ?: return@mapNotNull null
+            val match = SearchSnippets.firstMatch(blocks, query) ?: return@mapNotNull null
+            SearchHit(
+                chapterId = row.chapterId,
+                chapterIndex = row.chapterIndex,
+                chapterTitle = row.title,
+                blockIndex = match.blockIndex,
+                charInBlock = match.charInBlock,
+                charOffset = match.charOffset,
+                snippet = match.snippet,
+            )
+        }
+        AppResult.Success(hits)
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        AppResult.Failure(ReaderError.Storage(StorageFailure.DB_ERROR, "searchInBook: ${e.message}"))
     }
 
     // ———— 内部辅助 ————

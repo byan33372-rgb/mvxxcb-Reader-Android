@@ -168,4 +168,23 @@ interface ChapterDao {
 
     @Query("SELECT IFNULL(SUM(LENGTH(content)), 0) FROM chapters WHERE bookId = :bookId AND isCached = 1")
     fun observeTotalChars(bookId: Long): Flow<Long>
+
+    // ———— 书内全文搜索（契约 v1.2）————
+
+    /** 命中章节的轻量行（含 content 供片段提取；仅扫描已缓存章节） */
+    data class SearchRow(
+        val chapterId: Long,
+        val chapterIndex: Int,
+        val title: String,
+        val content: String,
+    )
+
+    @Query(
+        "SELECT id AS chapterId, chapterIndex, title, content FROM chapters " +
+            "WHERE bookId = :bookId AND isCached = 1 AND isMissing = 0 " +
+            "AND content LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "ORDER BY chapterIndex ASC LIMIT :limit"
+    )
+    suspend fun searchInBook(bookId: Long, query: String, limit: Int): List<SearchRow>
+
 }

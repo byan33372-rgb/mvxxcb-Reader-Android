@@ -196,7 +196,7 @@ class ChapterDownloadWorker internal constructor(
             lastNotifyAt = notifyProgressThrottled(book.title, ok + failed, pending.size, lastNotifyAt, d)
         }
 
-        // ———— 收尾：全成 → TXT → LocalBook 登记 → COMPLETED；有失败 → FAILED（Q3：不生成 TXT） ————
+        // ———— 收尾（2.1.0）：无论是否有失败章都生成 TXT —— 全成=COMPLETED；缺章=FAILED + 部分 TXT（附缺失清单，重试失败章后重新生成）————
         return if (failed == 0) {
             val txtFile = TxtFilePaths.txtFileFor(applicationContext.filesDir, task.bookId, book.title)
             when (val exported = d.txtExporter.export(task.bookId, txtFile.absolutePath)) {
@@ -238,9 +238,45 @@ class ChapterDownloadWorker internal constructor(
                 }
             }
         } else {
-            repo.updateState(taskId, CrawlState.FAILED)
-            notifyResult(book, success = false, detail = "$failed 章失败，可重试失败章节", d)
-            Result.success(buildOutput(taskId = taskId, state = CrawlState.FAILED, ok = ok, failed = failed))
+            // 2.1.0：缺章也生成部分 TXT（isComplete=false，附缺失清单），可重试失败章后重新生成覆盖
+            val txtFile = TxtFilePaths.txtFileFor(applicationContext.filesDir, task.bookId, book.title)
+            when (val exported = d.txtExporter.export(task.bookId, txtFile.absolutePath)) {
+                is AppResult.Success -> {
+                    repo.markTxtGenerated(taskId, txtFile.absolutePath)
+                    d.localBookRepository?.let { localRepo ->
+                        val now = System.currentTimeMillis()
+                        val existing = localRepo.getByBookId(task.bookId)
+                        localRepo.upsert(
+                            com.mvxxcb.reader.domain.model.LocalBook(
+                                id = existing?.id ?: 0L,
+                                bookId = task.bookId,
+                                filePath = txtFile.absolutePath,
+                                format = "TXT",
+                                fileSize = exported.value.fileSize,
+                                chapterCount = exported.value.chapterCount,
+                                completedChapterCount = exported.value.completedChapterCount,
+                                isComplete = false,
+                                createdAt = existing?.createdAt ?: now,
+                                updatedAt = now,
+                            )
+                        )
+                    }
+                    val failedState = repo.updateState(taskId, CrawlState.FAILED)
+                    notifyResult(
+                        book, success = false,
+                        detail = "已生成部分 TXT（${exported.value.completedChapterCount}/${exported.value.chapterCount} 章，缺 ${exported.value.failedChapterIds.size} 章），可重试失败章后重新生成",
+                        d,
+                    )
+                    Result.success(
+                        buildOutput(taskId = taskId, state = CrawlState.FAILED, ok = ok, failed = failed),
+                    ).also { if (failedState is AppResult.Failure) logStateRace(failedState, taskId, d) }
+                }
+                is AppResult.Failure -> {
+                    repo.updateState(taskId, CrawlState.FAILED)
+                    notifyResult(book, success = false, detail = "TXT 生成失败（缺 $failed 章），可重试失败章", d)
+                    Result.success(buildOutput(taskId = taskId, state = CrawlState.FAILED, ok = ok, failed = failed))
+                }
+            }
         }
     }
 

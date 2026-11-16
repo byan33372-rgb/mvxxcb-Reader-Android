@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListBulleted
@@ -111,6 +112,7 @@ fun ReaderBottomBar(
     onPrevChapter: () -> Unit,
     onNextChapter: () -> Unit,
     onOpenCatalog: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     AnimatedVisibility(
@@ -148,6 +150,9 @@ fun ReaderBottomBar(
                     }
                     IconButton(onClick = onOpenCatalog) {
                         Icon(Icons.Filled.FormatListBulleted, contentDescription = "目录")
+                    }
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(Icons.Filled.Search, contentDescription = "书内搜索")
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Tune, contentDescription = "阅读设置")

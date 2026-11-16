@@ -425,7 +425,10 @@ class ReaderFlowIntegrationTest {
             )
         }
 
-        override suspend fun deleteContent(chapterId: Long): AppResult<Unit> {
+        override suspend fun searchInBook(bookId: Long, query: String, limit: Int): AppResult<List<com.mvxxcb.reader.domain.model.SearchHit>> =
+        AppResult.Failure(com.mvxxcb.reader.domain.error.ReaderError.State(com.mvxxcb.reader.domain.error.StateFailure.INVALID_ARGUMENT, "fake: search not supported"))
+
+    override suspend fun deleteContent(chapterId: Long): AppResult<Unit> {
             val chapter = chapters[chapterId]
                 ?: return AppResult.Failure(ReaderError.State(StateFailure.CHAPTER_NOT_FOUND))
             contents.remove(chapterId)

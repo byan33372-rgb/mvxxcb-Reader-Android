@@ -855,8 +855,13 @@ class ReaderViewModel(
     private fun startContinuous(centerIndex: Int) {
         if (continuousActive) return
         continuousActive = true
-        // 2.1.2：首次进入以启动章为准（防止设置流抢先以 uiState 默认 0 建窗）
-        val center = if (startupCenterPending) startupCenter else centerIndex
+        // 2.1.2：首次进入以启动章为准（防止设置流抢先以 uiState 默认 0 建窗）；
+        // 但仅当尚未加载任何章节时——中途 SCROLL→CONTINUOUS 切换须以实时章节为准
+        val center = if (startupCenterPending && _uiState.value.contentState !is ReaderContentState.Ready) {
+            startupCenter
+        } else {
+            centerIndex
+        }
         startupCenterPending = false
         InteractionJournal.record("VM", "cstart center=$center arg=$centerIndex")
         _visibleChapterIndex.value = center

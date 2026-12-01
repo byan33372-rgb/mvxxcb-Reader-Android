@@ -140,17 +140,32 @@ fun ReaderContinuousHost(
         onJumpConsumed()
     }
 
-    // —— 目标锚定（2.1.3）：跳章/恢复落位后，相邻章加载造成的前插不得移动视口 ——
+    // —— 目标锚定（2.1.3/2.1.4）：跳章/恢复落位后，相邻章加载造成的前插不得移动视口 ——
     // 以「目标条目 key」为持久锚：每次列表变化按新索引重钉；用户拖动（DragInteraction）才释放。
+    // 2.1.5：无钉住锚点（普通滚动）时退化为“被动锚定”——按变化前的首可见条目 key 还原视觉位置，
+    //        抵消 LRU 裁剪移除视口上方条目导致的“瞬间顶到后几章”（以及回溯前插）。
+    val passiveAnchor = remember { ContinuousPassiveAnchor() }
     LaunchedEffect(items) {
-        val key = scrollAnchor.key ?: return@LaunchedEffect
+        val pinned = scrollAnchor.key
+        if (pinned != null) {
+            val index = items.indexOfFirst { it.lazyKey() == pinned }
+            if (index >= 0 && listState.firstVisibleItemIndex != index) {
+                InteractionJournal.record(
+                    "HOST",
+                    "anchor repin key=$pinned idx ${listState.firstVisibleItemIndex}->$index",
+                )
+                listState.scrollToItem(index)
+            }
+            return@LaunchedEffect
+        }
+        val key = passiveAnchor.key ?: return@LaunchedEffect
         val index = items.indexOfFirst { it.lazyKey() == key }
-        if (index >= 0 && listState.firstVisibleItemIndex != index) {
+        if (index >= 0 && index != passiveAnchor.index) {
             InteractionJournal.record(
                 "HOST",
-                "anchor repin key=$key idx ${listState.firstVisibleItemIndex}->$index",
+                "anchor passive key=$key idx ${passiveAnchor.index}->$index",
             )
-            listState.scrollToItem(index)
+            listState.scrollToItem(index, passiveAnchor.offset)
         }
     }
     LaunchedEffect(listState) {
@@ -170,6 +185,12 @@ fun ReaderContinuousHost(
             val offset = listState.firstVisibleItemScrollOffset
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
             val firstItem = items.getOrNull(first)
+            // 被动锚点跟踪（列表变化时按此还原视觉位置；钉住锚点存在时不生效）
+            if (firstItem != null) {
+                passiveAnchor.key = firstItem.lazyKey()
+                passiveAnchor.index = first
+                passiveAnchor.offset = offset
+            }
             // 首项章号（联合类型 is 分支无智能转换，先显式提取）
             val firstChapter = when (firstItem) {
                 is ReaderItem.Paragraph -> firstItem.chapterIndex
@@ -396,6 +417,13 @@ private data class ContinuousScrollReport(
     val anchorChapter: Int,
     val anchorBlock: Int,
 )
+
+/** 被动锚点（2.1.5）：最近一次上报的首可见条目 key/索引/偏移（普通滚动的列表变化补偿） */
+private class ContinuousPassiveAnchor {
+    var key: String? = null
+    var index: Int = 0
+    var offset: Int = 0
+}
 
 /** 目标锚点（2.1.3）：跳章/恢复落位后的目标条目 key；列表前插时按此重钉，用户拖动才释放 */
 private class ContinuousScrollAnchor {

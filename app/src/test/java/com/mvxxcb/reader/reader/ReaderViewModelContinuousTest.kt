@@ -349,6 +349,31 @@ class ReaderViewModelContinuousTest {
         assertEquals(ContinuousRestoreTarget(0, 4), vm.continuousRestoreTarget.value)
     }
 
+    // ———— 9.5 目录点击精准定位兜底（2.1.1） ————
+
+    @Test
+    fun `跨章启动_进度不匹配时发出章级定位兜底`() = runTest(testDispatcher) {
+        val (vm, _) = newContinuousViewModel(
+            initialChapterIndex = 5,
+            savedProgress = progressAt(2, charOffset = 10L, fraction = 0.3),
+        )
+
+        // 进度章 2 ≠ 启动章 5 → 不发恢复目标，改发章级 Divider 定位（目录点击精准落位）
+        assertNull(vm.continuousRestoreTarget.value)
+        assertEquals(5, vm.continuousJumpTarget.value)
+    }
+
+    @Test
+    fun `同章启动_进度匹配时不发章级定位兜底`() = runTest(testDispatcher) {
+        val (vm, _) = newContinuousViewModel(
+            initialChapterIndex = 3,
+            savedProgress = progressAt(3, charOffset = 12L, fraction = 0.5),
+        )
+
+        assertNull(vm.continuousJumpTarget.value)
+        assertEquals(ContinuousRestoreTarget(3, 1), vm.continuousRestoreTarget.value)
+    }
+
     // ———— 9. 连续模式跳章（工具栏/目录共用链路） ————
 
     @Test

@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import com.mvxxcb.reader.ui.components.ErrorText
 import com.mvxxcb.reader.ui.theme.StateTokens
 import com.mvxxcb.reader.ui.theme.spacing
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 /** 章尾自动加载触发阈值：倒数 3 项可见（07 §5.2 末章倒数 3 屏语义，按 item 计） */
 private const val NEAR_END_ITEMS = 3
@@ -91,29 +94,29 @@ fun ReaderContinuousHost(
         return
     }
 
-    // —— 恢复定位（charOffset 主锚点 → 块序号 → item；07 §5.4） ——
-    LaunchedEffect(restoreTarget, entries) {
+    // —— 恢复定位（charOffset 主锚点 → 块序号 → item；07 §5.4）——
+    // 2.1.1：目标条目尚未进入窗口（PENDING 裁剪/加载中）时等待窗口刷新后重试，命中才消费目标
+    val currentItems by rememberUpdatedState(items)
+    LaunchedEffect(restoreTarget) {
         val target = restoreTarget ?: return@LaunchedEffect
-        val index = items.indexOfFirst {
-            it is ReaderItem.Paragraph &&
-                it.chapterIndex == target.chapterIndex &&
-                it.blockIndex == target.blockIndex
-        }
-        if (index >= 0) {
-            listState.scrollToItem(index)
-        }
+        val index = snapshotFlow {
+            currentItems.indexOfFirst {
+                it is ReaderItem.Paragraph &&
+                    it.chapterIndex == target.chapterIndex &&
+                    it.blockIndex == target.blockIndex
+            }
+        }.first { it >= 0 }
+        listState.scrollToItem(index)
         onRestoreConsumed()
     }
 
-    // —— 跳章定位（上一/下一章、目录、书签 → 该章 Divider） ——
-    LaunchedEffect(jumpTarget, entries) {
+    // —— 跳章定位（上一/下一章、目录、书签 → 该章 Divider）：目标章未入窗口时等到 Divider 出现 ——
+    LaunchedEffect(jumpTarget) {
         val target = jumpTarget ?: return@LaunchedEffect
-        val index = items.indexOfFirst {
-            it is ReaderItem.ChapterDivider && it.chapterIndex == target
-        }
-        if (index >= 0) {
-            listState.scrollToItem(index)
-        }
+        val index = snapshotFlow {
+            currentItems.indexOfFirst { it is ReaderItem.ChapterDivider && it.chapterIndex == target }
+        }.first { it >= 0 }
+        listState.scrollToItem(index)
         onJumpConsumed()
     }
 
@@ -122,27 +125,61 @@ fun ReaderContinuousHost(
         var lastEmitAt = 0L
         snapshotFlow {
             val first = listState.firstVisibleItemIndex
+            val offset = listState.firstVisibleItemScrollOffset
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
-            Triple(first, last, listState.layoutInfo.totalItemsCount)
-        }.collectLatest { (first, last, total) ->
+            val firstItem = items.getOrNull(first)
+            // 首项章号（联合类型 is 分支无智能转换，先显式提取）
+            val firstChapter = when (firstItem) {
+                is ReaderItem.Paragraph -> firstItem.chapterIndex
+                is ReaderItem.Image -> firstItem.chapterIndex
+                is ReaderItem.ChapterDivider -> firstItem.chapterIndex
+                is ReaderItem.ChapterLoading -> firstItem.chapterIndex
+                is ReaderItem.ChapterFailed -> firstItem.chapterIndex
+                else -> -1
+            }
+            // 章内锚点（章序, 块序）；无内容锚点（BookEnd/null）时为 null
+            var anchorChapter = -1
+            var anchorBlock = 0
+            when (firstItem) {
+                is ReaderItem.Paragraph -> {
+                    anchorChapter = firstChapter
+                    anchorBlock = firstItem.blockIndex
+                }
+                is ReaderItem.Image -> {
+                    anchorChapter = firstChapter
+                    anchorBlock = firstItem.blockIndex
+                }
+                // 分隔符/占位：未完全置顶（offset>0）时上一章内容仍在视口内 →
+                // 锚点保持上一章，防止可见章误前移（误前移会造成下一章按钮/裁剪基准链式跳章）
+                is ReaderItem.ChapterDivider,
+                is ReaderItem.ChapterLoading,
+                is ReaderItem.ChapterFailed -> {
+                    val prev = if (offset > 0) items.getOrNull(first - 1) else null
+                    when (prev) {
+                        is ReaderItem.Paragraph -> {
+                            anchorChapter = prev.chapterIndex
+                            anchorBlock = prev.blockIndex
+                        }
+                        is ReaderItem.Image -> {
+                            anchorChapter = prev.chapterIndex
+                            anchorBlock = prev.blockIndex
+                        }
+                        else -> anchorChapter = firstChapter
+                    }
+                }
+                else -> Unit
+            }
+            ContinuousScrollReport(first, last, listState.layoutInfo.totalItemsCount, anchorChapter, anchorBlock)
+        }.collectLatest { report ->
             val now = System.currentTimeMillis()
             if (now - lastEmitAt >= SCROLL_REPORT_THROTTLE_MS) {
                 lastEmitAt = now
-                when (val firstItem = items.getOrNull(first)) {
-                    is ReaderItem.Paragraph -> onAnchorChanged(firstItem.chapterIndex, firstItem.blockIndex)
-                    is ReaderItem.Image -> onAnchorChanged(firstItem.chapterIndex, firstItem.blockIndex)
-                    // 分隔符/占位可见 = 章首锚点
-                    is ReaderItem.ChapterDivider -> onAnchorChanged(firstItem.chapterIndex, 0)
-                    is ReaderItem.ChapterLoading -> onAnchorChanged(firstItem.chapterIndex, 0)
-                    is ReaderItem.ChapterFailed -> onAnchorChanged(firstItem.chapterIndex, 0)
-                    ReaderItem.BookEnd -> Unit
-                    null -> Unit
-                }
+                if (report.anchorChapter >= 0) onAnchorChanged(report.anchorChapter, report.anchorBlock)
             }
-            if (total - (last + 1) <= NEAR_END_ITEMS) {
+            if (report.totalItems - (report.lastVisible + 1) <= NEAR_END_ITEMS) {
                 onNearWindowEnd()
             }
-            if (first <= NEAR_START_ITEMS) {
+            if (report.firstVisible <= NEAR_START_ITEMS) {
                 onNearWindowStart()
             }
         }
@@ -308,6 +345,15 @@ private fun ReaderItem.lazyKey(): String = when (this) {
     is ReaderItem.ChapterFailed -> "c_${chapterIndex}_failed"
     ReaderItem.BookEnd -> "c_book_end"
 }
+
+/** snapshotFlow 滚动上报载体（含章内锚点与窗口两端扩展信号；anchorChapter<0 = 无内容锚点） */
+private data class ContinuousScrollReport(
+    val firstVisible: Int,
+    val lastVisible: Int,
+    val totalItems: Int,
+    val anchorChapter: Int,
+    val anchorBlock: Int,
+)
 
 /** WP-PERF：异构行 contentType（段落/图片/分隔/占位复用各自组合槽，跨项复用不混淆类型） */
 private fun ReaderItem.contentType(): String = when (this) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
@@ -85,7 +86,15 @@ fun ReaderScreen(
     val searchResults by viewModel.searchResults.collectAsState()
     val searchResultsLoading by viewModel.searching.collectAsState()
     val continuousJumpTarget by viewModel.continuousJumpTarget.collectAsState()
-    val systemTime by viewModel.systemTime.collectAsState()
+
+    // —— 系统时间（2.1.0：阅读界面右下角状态指示；UI 层计时，30s 更新，不进 ViewModel 单测链路）——
+    var systemTime by remember { mutableStateOf(formatSystemTime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            systemTime = formatSystemTime()
+        }
+    }
 
     val theme = ReaderThemes.of(state.settings.backgroundTheme)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -397,3 +406,7 @@ private fun Context.findActivity(): Activity? {
     }
     return null
 }
+
+/** 系统时间 HH:mm（右下角状态指示，30s 刷新） */
+private fun formatSystemTime(): String =
+    java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())

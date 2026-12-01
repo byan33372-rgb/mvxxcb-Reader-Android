@@ -250,24 +250,6 @@ class ReaderViewModel(
     /** 搜索命中跳转（连续模式：章就绪后落位到命中段落；与进度恢复共用 Host scrollToItem 链路） */
     private var pendingSearchJump: SearchHit? = null
 
-    // ———— 系统时间（2.1.0：阅读界面右下角状态指示，30s 更新）————
-
-    private val _systemTime = MutableStateFlow(formatSystemTime())
-    val systemTime: StateFlow<String> = _systemTime.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            while (true) {
-                delay(30_000L)
-                _systemTime.value = formatSystemTime()
-            }
-        }
-    }
-
-    private fun formatSystemTime(): String =
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date())
-
     /** 跳章目标（Host 滚动到该章 Divider 后调 consumeContinuousJumpTarget） */
     private val _continuousJumpTarget = MutableStateFlow<Int?>(null)
     val continuousJumpTarget: StateFlow<Int?> = _continuousJumpTarget.asStateFlow()
@@ -868,7 +850,8 @@ class ReaderViewModel(
         _visibleChapterIndex.value = centerIndex
         currentAnchorBlockIndex = 0
         ensureContinuousWindow(centerIndex)
-        restoreContinuousFromProgress(centerIndex)
+        // 2.1.1：存档进度同章 → charOffset 精确恢复；否则章级 Divider 定位兜底（目录点击/搜索跨章）
+        restoreContinuousFromProgress(centerIndex, fallbackJump = true)
         syncVisibleChapterState()
     }
 
@@ -1196,14 +1179,16 @@ class ReaderViewModel(
         if (chapterIndex == _visibleChapterIndex.value) syncVisibleChapterState()
     }
 
-    /** LRU 裁剪：Ready 章节数 >5 → 距可见章最远者回 PENDING（content/items 释放，Meta 保留） */
+    /** LRU 裁剪：Ready 章节数 >5 → 距可见章最远者回 PENDING（content/items 释放，Meta 保留）。
+     *  2.1.1：可见章前后各一章在保护圈内，避免往回滑时"缺一章"（高频回溯区被打回 PENDING）。 */
     private fun trimReadyEntries() {
         var window = _chapterWindow.value
         val visible = _visibleChapterIndex.value
         while (window.count { it.state == ContinuousChapterState.READY } > MAX_READY_CHAPTERS) {
             val farthest = window
                 .filter {
-                    it.state == ContinuousChapterState.READY && it.chapterIndex != visible
+                    it.state == ContinuousChapterState.READY &&
+                        abs(it.chapterIndex - visible) > 1
                 }
                 .maxByOrNull { abs(it.chapterIndex - visible) }
                 ?: break
@@ -1237,11 +1222,15 @@ class ReaderViewModel(
 
     // ———— 恢复（07 §5.4：charOffset 主锚点 + fraction 兜底；7 恢复场景同一链路） ————
 
-    private fun restoreContinuousFromProgress(chapterIndex: Int) {
+    private fun restoreContinuousFromProgress(chapterIndex: Int, fallbackJump: Boolean = false) {
         viewModelScope.launch {
             val progress = runCatching { progressRepository.getProgress(bookId) }.getOrNull()
-            if (!continuousActive || progress == null) return@launch
-            if (progress.chapterIndex != chapterIndex) return@launch
+            if (!continuousActive) return@launch
+            if (progress == null || progress.chapterIndex != chapterIndex) {
+                // 2.1.1 目录点击兜底：非进度恢复时以章级 Divider 定位（否则停在窗口首项=点击章-1）
+                if (fallbackJump) _continuousJumpTarget.value = chapterIndex
+                return@launch
+            }
             pendingContinuousRestore = ContinuousRestore(
                 chapterIndex = chapterIndex,
                 charOffset = progress.charOffset,

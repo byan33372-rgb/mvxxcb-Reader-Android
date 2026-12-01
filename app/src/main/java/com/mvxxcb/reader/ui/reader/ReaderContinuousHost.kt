@@ -98,6 +98,7 @@ fun ReaderContinuousHost(
     // —— 恢复定位（charOffset 主锚点 → 块序号 → item；07 §5.4）——
     // 2.1.1：目标条目尚未进入窗口（PENDING 裁剪/加载中）时等待窗口刷新后重试，命中才消费目标
     val currentItems by rememberUpdatedState(items)
+    val viewportAnchor = remember { ContinuousViewportAnchor() }
     LaunchedEffect(restoreTarget) {
         val target = restoreTarget ?: return@LaunchedEffect
         val index = snapshotFlow {
@@ -109,6 +110,11 @@ fun ReaderContinuousHost(
         }.first { it >= 0 }
         InteractionJournal.record("HOST", "restore scroll idx=$index ch=${target.chapterIndex} block=${target.blockIndex}")
         listState.scrollToItem(index)
+        currentItems.getOrNull(index)?.let {
+            viewportAnchor.key = it.lazyKey()
+            viewportAnchor.index = index
+            viewportAnchor.offset = 0
+        }
         onRestoreConsumed()
     }
 
@@ -120,7 +126,27 @@ fun ReaderContinuousHost(
         }.first { it >= 0 }
         InteractionJournal.record("HOST", "jump scroll idx=$index target=$target")
         listState.scrollToItem(index)
+        currentItems.getOrNull(index)?.let {
+            viewportAnchor.key = it.lazyKey()
+            viewportAnchor.index = index
+            viewportAnchor.offset = 0
+        }
         onJumpConsumed()
+    }
+
+    // —— 前插视口锚定（2.1.3）：章节内容在视口上方插入（相邻章加载完成）时，
+    // LazyColumn 按数字索引保持视口 → 视口被顶回上一章并连锁倒退。
+    // 以「首个可见条目的稳定 key」为锚，在列表变化后按新索引还原视觉位置。
+    LaunchedEffect(items) {
+        val key = viewportAnchor.key ?: return@LaunchedEffect
+        val newIndex = items.indexOfFirst { it.lazyKey() == key }
+        if (newIndex >= 0 && newIndex != viewportAnchor.index) {
+            InteractionJournal.record(
+                "HOST",
+                "anchor fix key=$key idx ${viewportAnchor.index}->$newIndex",
+            )
+            listState.scrollToItem(newIndex, viewportAnchor.offset)
+        }
     }
 
     // —— 可见性上报：章内锚点（节流）+ 窗口两端扩展触发 ——
@@ -131,6 +157,12 @@ fun ReaderContinuousHost(
             val offset = listState.firstVisibleItemScrollOffset
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
             val firstItem = items.getOrNull(first)
+            // 视口锚点跟踪（供 items 变化后的前插补偿）
+            if (firstItem != null) {
+                viewportAnchor.key = firstItem.lazyKey()
+                viewportAnchor.index = first
+                viewportAnchor.offset = offset
+            }
             // 首项章号（联合类型 is 分支无智能转换，先显式提取）
             val firstChapter = when (firstItem) {
                 is ReaderItem.Paragraph -> firstItem.chapterIndex
@@ -357,6 +389,13 @@ private data class ContinuousScrollReport(
     val anchorChapter: Int,
     val anchorBlock: Int,
 )
+
+/** 视口锚点（2.1.3）：首个可见条目的稳定 key / 索引 / 偏移，用于列表前插后的视觉位置还原 */
+private class ContinuousViewportAnchor {
+    var key: String? = null
+    var index: Int = 0
+    var offset: Int = 0
+}
 
 /** WP-PERF：异构行 contentType（段落/图片/分隔/占位复用各自组合槽，跨项复用不混淆类型） */
 private fun ReaderItem.contentType(): String = when (this) {

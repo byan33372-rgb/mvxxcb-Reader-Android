@@ -29,6 +29,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.di.AppContainer
 import com.mvxxcb.reader.ui.bookdetail.BookDetailScreen
 import com.mvxxcb.reader.ui.catalog.CatalogScreen
@@ -166,6 +167,7 @@ fun AppNavHost(
                     focusChapterId = focusChapterId,
                     onBack = { navController.popBackStack() },
                     onOpenReader = { id, chapterIndex ->
+                        InteractionJournal.record("NAV", "catalog->reader book=$id ch=$chapterIndex")
                         navController.navigate(Routes.reader(id, chapterIndex))
                     },
                 )

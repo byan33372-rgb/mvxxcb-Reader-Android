@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.mvxxcb.reader.di.AppContainer
 import com.mvxxcb.reader.domain.error.ReaderError
 import com.mvxxcb.reader.domain.model.CatalogMergeReport
+import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.domain.model.ChapterMeta
 import com.mvxxcb.reader.domain.repository.BookRepository
 import com.mvxxcb.reader.domain.repository.ChapterRepository
@@ -137,6 +138,7 @@ class CatalogViewModel(
 
     /** 点击章节进入阅读 */
     fun openChapter(chapterIndex: Int) {
+        InteractionJournal.record("CAT", "click book=$bookId chapter=$chapterIndex")
         viewModelScope.launch {
             _events.emit(CatalogEvent.NavigateToReader(bookId, chapterIndex))
         }

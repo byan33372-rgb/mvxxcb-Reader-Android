@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mvxxcb.reader.R
+import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.domain.model.ContentBlock
 import com.mvxxcb.reader.domain.model.ReaderSettings
 import com.mvxxcb.reader.presentation.reader.ChapterWindowEntry
@@ -106,6 +107,7 @@ fun ReaderContinuousHost(
                     it.blockIndex == target.blockIndex
             }
         }.first { it >= 0 }
+        InteractionJournal.record("HOST", "restore scroll idx=$index ch=${target.chapterIndex} block=${target.blockIndex}")
         listState.scrollToItem(index)
         onRestoreConsumed()
     }
@@ -116,6 +118,7 @@ fun ReaderContinuousHost(
         val index = snapshotFlow {
             currentItems.indexOfFirst { it is ReaderItem.ChapterDivider && it.chapterIndex == target }
         }.first { it >= 0 }
+        InteractionJournal.record("HOST", "jump scroll idx=$index target=$target")
         listState.scrollToItem(index)
         onJumpConsumed()
     }

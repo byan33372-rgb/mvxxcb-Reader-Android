@@ -8,6 +8,7 @@ import com.mvxxcb.reader.BuildConfig
 import com.mvxxcb.reader.common.log.AppLogger
 import com.mvxxcb.reader.common.log.LogcatLogger
 import com.mvxxcb.reader.common.result.AppResult
+import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.common.time.TimeProvider
 import com.mvxxcb.reader.data.db.AppDatabase
 import com.mvxxcb.reader.domain.error.ReaderError
@@ -81,6 +82,7 @@ class DiagnosticsService(
             appendSection("数据库统计", sections.dbStats)
             appendSection("采集任务", sections.crawlTasks)
             appendSection("阅读设置", sections.settings)
+            appendSection("交互轨迹", sections.interaction)
             appendSection("最近操作日志", sections.recentLogs)
             appendSection("反馈生成时间", listOf(sections.generatedAt))
         }
@@ -99,6 +101,7 @@ class DiagnosticsService(
         val crawlTasks: List<String>,
         val settings: List<String>,
         val recentLogs: List<String>,
+        val interaction: List<String> = emptyList(),
         val generatedAt: String,
     )
 
@@ -134,6 +137,7 @@ class DiagnosticsService(
             crawlTasks = crawlTaskLines(),
             settings = settingsLines(),
             recentLogs = logBuffer.snapshotRecent(LogcatLogger.SNAPSHOT_DEFAULT_LINES),
+            interaction = InteractionJournal.dump(),
             generatedAt = dateTimeStamp(now),
         )
     }

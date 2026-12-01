@@ -29,6 +29,7 @@ import com.mvxxcb.reader.domain.error.ReaderError
 import com.mvxxcb.reader.domain.error.StateFailure
 import com.mvxxcb.reader.domain.model.Bookmark
 import com.mvxxcb.reader.domain.model.SearchHit
+import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.domain.model.ChapterMeta
 import com.mvxxcb.reader.domain.model.ContentBlock
 import com.mvxxcb.reader.domain.model.ReaderContent
@@ -256,6 +257,12 @@ class ReaderViewModel(
 
     private var continuousActive = false
 
+    /** 2.1.2：启动期目标章（目录点击/恢复入口）。首次 startContinuous 强制以此为准——
+     *  设置流可能在 init 协程之前触发 onSettingsChanged → startContinuous(uiState.chapterIndex=0)，
+     *  旧实现会让窗口错误建立在 0..2（症状：目录点击后始终落在前三章）。 */
+    private val startupCenter = initialChapterIndex.coerceAtLeast(0)
+    private var startupCenterPending = true
+
     /** 目录元数据缓存（observeChapterMetas 真值；窗口条目/标题/BookEnd 的来源） */
     private var chapterMetas: List<ChapterMeta> = emptyList()
 
@@ -277,6 +284,7 @@ class ReaderViewModel(
     private var continuousLoadWorker: Job? = null
 
     init {
+        InteractionJournal.record("VM", "init book=$bookId initial=$initialChapterIndex")
         observeSettings()
         observeChapterCount()
         loadBookTitle()
@@ -847,11 +855,15 @@ class ReaderViewModel(
     private fun startContinuous(centerIndex: Int) {
         if (continuousActive) return
         continuousActive = true
-        _visibleChapterIndex.value = centerIndex
+        // 2.1.2：首次进入以启动章为准（防止设置流抢先以 uiState 默认 0 建窗）
+        val center = if (startupCenterPending) startupCenter else centerIndex
+        startupCenterPending = false
+        InteractionJournal.record("VM", "cstart center=$center arg=$centerIndex")
+        _visibleChapterIndex.value = center
         currentAnchorBlockIndex = 0
-        ensureContinuousWindow(centerIndex)
+        ensureContinuousWindow(center)
         // 2.1.1：存档进度同章 → charOffset 精确恢复；否则章级 Divider 定位兜底（目录点击/搜索跨章）
-        restoreContinuousFromProgress(centerIndex, fallbackJump = true)
+        restoreContinuousFromProgress(center, fallbackJump = true)
         syncVisibleChapterState()
     }
 
@@ -989,6 +1001,7 @@ class ReaderViewModel(
     fun onContinuousAnchorChanged(chapterIndex: Int, blockIndex: Int) {
         if (!continuousActive) return
         if (chapterIndex != _visibleChapterIndex.value) {
+            InteractionJournal.record("VM", "anchor ch=$chapterIndex block=$blockIndex")
             _visibleChapterIndex.value = chapterIndex
             currentAnchorBlockIndex = 0
             syncVisibleChapterState()
@@ -1017,6 +1030,7 @@ class ReaderViewModel(
         if (totalChapters > 0 && (target < 0 || target >= totalChapters)) return
         if (target == _visibleChapterIndex.value) return
         saveProgressNow() // 切章前强制保存当前章（01 §5.6）
+        InteractionJournal.record("VM", "jump target=$target prev=${_visibleChapterIndex.value}")
         _visibleChapterIndex.value = target
         currentAnchorBlockIndex = 0
         rebuildWindowAround(target)
@@ -1260,6 +1274,7 @@ class ReaderViewModel(
         val content = entry?.takeIf { it.state == ContinuousChapterState.READY }?.content ?: return
         val blockIndex = blockIndexForOffset(content, pending.charOffset, pending.fraction)
         currentAnchorBlockIndex = blockIndex // 恢复落位期间保存不回退到章首
+        InteractionJournal.record("VM", "restore emit ch=$chapterIndex block=$blockIndex")
         _continuousRestoreTarget.value = ContinuousRestoreTarget(chapterIndex, blockIndex)
         pendingContinuousRestore = null
     }
@@ -1269,6 +1284,7 @@ class ReaderViewModel(
     }
 
     fun consumeContinuousJumpTarget() {
+        _continuousJumpTarget.value?.let { InteractionJournal.record("VM", "jump consumed target=$it") }
         _continuousJumpTarget.value = null
     }
 

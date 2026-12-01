@@ -8,6 +8,7 @@ package com.mvxxcb.reader.ui.reader
 //  - ChapterLoading/ChapterFailed（可重试）/BookEnd 占位；网络慢不阻塞已渲染内容
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,54 +99,66 @@ fun ReaderContinuousHost(
     // —— 恢复定位（charOffset 主锚点 → 块序号 → item；07 §5.4）——
     // 2.1.1：目标条目尚未进入窗口（PENDING 裁剪/加载中）时等待窗口刷新后重试，命中才消费目标
     val currentItems by rememberUpdatedState(items)
-    val viewportAnchor = remember { ContinuousViewportAnchor() }
+    val scrollAnchor = remember { ContinuousScrollAnchor() }
     LaunchedEffect(restoreTarget) {
         val target = restoreTarget ?: return@LaunchedEffect
-        val index = snapshotFlow {
-            currentItems.indexOfFirst {
+        // 先取目标 key（用同一份当前列表原子求解，避免索引在列表替换后失效）
+        val key = snapshotFlow {
+            val idx = currentItems.indexOfFirst {
                 it is ReaderItem.Paragraph &&
                     it.chapterIndex == target.chapterIndex &&
                     it.blockIndex == target.blockIndex
             }
-        }.first { it >= 0 }
+            currentItems.getOrNull(idx)?.lazyKey()
+        }.first { it != null }
+        val index = currentItems.indexOfFirst { it.lazyKey() == key }
+        if (index < 0) {
+            onRestoreConsumed()
+            return@LaunchedEffect
+        }
+        scrollAnchor.key = key
         InteractionJournal.record("HOST", "restore scroll idx=$index ch=${target.chapterIndex} block=${target.blockIndex}")
         listState.scrollToItem(index)
-        currentItems.getOrNull(index)?.let {
-            viewportAnchor.key = it.lazyKey()
-            viewportAnchor.index = index
-            viewportAnchor.offset = 0
-        }
         onRestoreConsumed()
     }
 
     // —— 跳章定位（上一/下一章、目录、书签 → 该章 Divider）：目标章未入窗口时等到 Divider 出现 ——
     LaunchedEffect(jumpTarget) {
         val target = jumpTarget ?: return@LaunchedEffect
-        val index = snapshotFlow {
-            currentItems.indexOfFirst { it is ReaderItem.ChapterDivider && it.chapterIndex == target }
-        }.first { it >= 0 }
+        val key = snapshotFlow {
+            val idx = currentItems.indexOfFirst { it is ReaderItem.ChapterDivider && it.chapterIndex == target }
+            currentItems.getOrNull(idx)?.lazyKey()
+        }.first { it != null }
+        val index = currentItems.indexOfFirst { it.lazyKey() == key }
+        if (index < 0) {
+            onJumpConsumed()
+            return@LaunchedEffect
+        }
+        scrollAnchor.key = key
         InteractionJournal.record("HOST", "jump scroll idx=$index target=$target")
         listState.scrollToItem(index)
-        currentItems.getOrNull(index)?.let {
-            viewportAnchor.key = it.lazyKey()
-            viewportAnchor.index = index
-            viewportAnchor.offset = 0
-        }
         onJumpConsumed()
     }
 
-    // —— 前插视口锚定（2.1.3）：章节内容在视口上方插入（相邻章加载完成）时，
-    // LazyColumn 按数字索引保持视口 → 视口被顶回上一章并连锁倒退。
-    // 以「首个可见条目的稳定 key」为锚，在列表变化后按新索引还原视觉位置。
+    // —— 目标锚定（2.1.3）：跳章/恢复落位后，相邻章加载造成的前插不得移动视口 ——
+    // 以「目标条目 key」为持久锚：每次列表变化按新索引重钉；用户拖动（DragInteraction）才释放。
     LaunchedEffect(items) {
-        val key = viewportAnchor.key ?: return@LaunchedEffect
-        val newIndex = items.indexOfFirst { it.lazyKey() == key }
-        if (newIndex >= 0 && newIndex != viewportAnchor.index) {
+        val key = scrollAnchor.key ?: return@LaunchedEffect
+        val index = items.indexOfFirst { it.lazyKey() == key }
+        if (index >= 0 && listState.firstVisibleItemIndex != index) {
             InteractionJournal.record(
                 "HOST",
-                "anchor fix key=$key idx ${viewportAnchor.index}->$newIndex",
+                "anchor repin key=$key idx ${listState.firstVisibleItemIndex}->$index",
             )
-            listState.scrollToItem(newIndex, viewportAnchor.offset)
+            listState.scrollToItem(index)
+        }
+    }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start && scrollAnchor.key != null) {
+                InteractionJournal.record("HOST", "anchor released by user drag")
+                scrollAnchor.key = null
+            }
         }
     }
 
@@ -157,12 +170,6 @@ fun ReaderContinuousHost(
             val offset = listState.firstVisibleItemScrollOffset
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
             val firstItem = items.getOrNull(first)
-            // 视口锚点跟踪（供 items 变化后的前插补偿）
-            if (firstItem != null) {
-                viewportAnchor.key = firstItem.lazyKey()
-                viewportAnchor.index = first
-                viewportAnchor.offset = offset
-            }
             // 首项章号（联合类型 is 分支无智能转换，先显式提取）
             val firstChapter = when (firstItem) {
                 is ReaderItem.Paragraph -> firstItem.chapterIndex
@@ -390,11 +397,9 @@ private data class ContinuousScrollReport(
     val anchorBlock: Int,
 )
 
-/** 视口锚点（2.1.3）：首个可见条目的稳定 key / 索引 / 偏移，用于列表前插后的视觉位置还原 */
-private class ContinuousViewportAnchor {
+/** 目标锚点（2.1.3）：跳章/恢复落位后的目标条目 key；列表前插时按此重钉，用户拖动才释放 */
+private class ContinuousScrollAnchor {
     var key: String? = null
-    var index: Int = 0
-    var offset: Int = 0
 }
 
 /** WP-PERF：异构行 contentType（段落/图片/分隔/占位复用各自组合槽，跨项复用不混淆类型） */

@@ -95,12 +95,13 @@ class ReaderViewModelContinuousTest {
         failingChapters: Set<Int> = emptySet(),
         savedProgress: ReadingProgress? = null,
     ): Fixture {
-        val service = FakeReadingService(failingChapters.toMutableSet())
+        val failing = failingChapters.toMutableSet()
+        val service = FakeReadingService(failing)
         val settingsRepo = FakeReaderSettingsRepository(
             MutableStateFlow(ReaderSettings(readingMode = initialMode)),
         )
         val progressRepo = FakeProgressRepository(savedProgress)
-        val chapterRepo = FakeChapterRepository()
+        val chapterRepo = FakeChapterRepository(failing)
         return Fixture(service, settingsRepo, progressRepo, chapterRepo, FakeCacheManager())
     }
 
@@ -163,22 +164,18 @@ class ReaderViewModelContinuousTest {
     // ———— 1. 初始窗口：当前章 ±1，当前章优先就绪 ————
 
     @Test
-    fun `初始窗口为当前章±1且元数据完整`() = runTest(testDispatcher) {
+    fun `全文模式_窗口铺满全书且全部章节就绪`() = runTest(testDispatcher) {
         val (vm, _) = newContinuousViewModel(initialChapterIndex = 3)
 
         val window = vm.chapterWindow.value
-        assertEquals(listOf(2, 3, 4), window.map { it.chapterIndex })
-        // 2.1.6：中心章与前方章预加载；后方章懒加载（等用户上滑触发，避免前插搅动视口）
-        listOf(3, 4).forEach { idx ->
-            val entry = window.first { it.chapterIndex == idx }
-            assertEquals("中心/前方章应就绪", ContinuousChapterState.READY, entry.state)
-            assertEquals("标题取自 ChapterMeta", "第${entry.chapterIndex + 1}章", entry.title)
-            assertEquals("chapterId 取自 ChapterMeta", entry.chapterIndex + 1L, entry.chapterId)
-            assertTrue("Ready 条目应含正文内容", entry.content != null)
+        assertEquals("窗口应铺满全书", (0 until totalChapters).toList(), window.map { it.chapterIndex })
+        // 2.1.7 全文模式：全部章节本地直读就绪（阅读等同本地 TXT）
+        window.forEach { e ->
+            assertEquals("全部章节应就绪", ContinuousChapterState.READY, e.state)
+            assertEquals("标题取自 ChapterMeta", "第${e.chapterIndex + 1}章", e.title)
+            assertEquals("chapterId 取自 ChapterMeta", e.chapterIndex + 1L, e.chapterId)
+            assertTrue("Ready 条目应含正文内容", e.content != null)
         }
-        val behind = window.first { it.chapterIndex == 2 }
-        assertEquals("后方章保持 PENDING（懒加载）", ContinuousChapterState.PENDING, behind.state)
-        assertTrue("懒加载章无 items", behind.items.isEmpty())
         // 条目 items 结构：Divider + 段落块
         val current = entry(vm, 3)
         assertEquals(ReaderItem.ChapterDivider::class, current.items.first()::class)
@@ -199,18 +196,20 @@ class ReaderViewModelContinuousTest {
     // ———— 2. 章尾自动加载下一章 + 临近重复触发不重复请求 ————
 
     @Test
-    fun `章尾自动加载下一章且Loading期重复触发不重复请求`() = runTest(testDispatcher) {
+    fun `全文模式_每章仅本地直读一次且尾触发幂等`() = runTest(testDispatcher) {
         val (vm, fixture) = newContinuousViewModel(initialChapterIndex = 0)
 
-        // 窗口尾触发两次（未推进协程 = 第 5 章仍 LOADING）：同章只请求一次
+        // 全文模式：初始化即装载全书，每章仅一次本地直读
+        (0 until totalChapters).forEach { idx ->
+            assertEquals("第${idx}章应恰好直读一次", 1, fixture.chapterRepo.loadCalls[idx])
+            assertEquals(ContinuousChapterState.READY, entry(vm, idx).state)
+        }
+        // 章尾触发在全文模式为幂等空操作（窗口已覆盖全书）
+        val before = fixture.chapterRepo.loadCalls.toMap()
         vm.onContinuousNearWindowEnd()
         vm.onContinuousNearWindowEnd()
         advanceUntilIdle()
-
-        assertEquals(1, fixture.service.loadCalls[2]) // 同章不重复请求
-        assertEquals(ContinuousChapterState.READY, entry(vm, 2).state)
-        // 窗口扩展自然触发预取（07 §5.2）
-        assertTrue(fixture.cacheManager.prefetchCalls.contains(2))
+        assertEquals("尾触发不应产生额外请求", before, fixture.chapterRepo.loadCalls)
     }
 
     // ———— 3. 锚点上报不触发重复加载，章内分数同步 ————
@@ -231,40 +230,30 @@ class ReaderViewModelContinuousTest {
         )
     }
 
-    // ———— 4. LRU 裁剪：Ready >5 → 最远章回 PENDING（Meta 保留，items 移除） ————
+    // ———— 4. 全文模式：不做 LRU 裁剪，全部章节保持就绪 ————
 
     @Test
-    fun `Ready超过5章时LRU裁剪最远章回Pending`() = runTest(testDispatcher) {
+    fun `全文模式_不做LRU裁剪_全部章节保持就绪`() = runTest(testDispatcher) {
         val (vm, fixture) = newContinuousViewModel(initialChapterIndex = 0)
 
-        // 模拟顺序前读：锚点推进 → 章尾触发扩展，各步推进协程
         for (i in 0..5) {
             vm.onContinuousAnchorChanged(i, 0)
-            vm.onContinuousNearWindowEnd()
             advanceUntilIdle()
         }
 
         val window = vm.chapterWindow.value
-        assertTrue("窗口应覆盖到第 7 章", window.any { it.chapterIndex == 7 })
-        assertTrue(
-            "Ready 驻留不得超过 5 章（红线）",
-            window.count { it.state == ContinuousChapterState.READY } <= 5,
+        assertEquals("窗口应覆盖全书", totalChapters, window.size)
+        assertEquals(
+            "全文模式不裁剪：全部章节保持 READY",
+            totalChapters,
+            window.count { it.state == ContinuousChapterState.READY },
         )
-        // 被裁剪章（0/1/2）：content/items 释放，Meta（chapterId/title）保留
-        listOf(0, 1, 2).forEach { idx ->
-            val trimmed = window.first { it.chapterIndex == idx }
-            assertEquals("被裁剪章应回 PENDING", ContinuousChapterState.PENDING, trimmed.state)
-            assertNull("裁剪后内容必须释放（不整本进内存）", trimmed.content)
-            assertTrue("裁剪后 items 必须移除", trimmed.items.isEmpty())
-            assertEquals("Meta（chapterId）保留", idx + 1L, trimmed.chapterId)
-            assertEquals("Meta（标题）保留", "第${idx + 1}章", trimmed.title)
-        }
         // 末章 Ready → items 含 BookEnd
-        val last = window.first { it.chapterIndex == 7 }
+        val last = window.first { it.chapterIndex == totalChapters - 1 }
         assertTrue(last.items.last() is ReaderItem.BookEnd)
-        // 全程同章不重复请求
+        // 每章仅直读一次（无重复请求）
         window.forEach { e ->
-            assertEquals("第 ${e.chapterIndex} 章应恰好请求一次", 1, fixture.service.loadCalls[e.chapterIndex])
+            assertEquals("第${e.chapterIndex}章应恰好直读一次", 1, fixture.chapterRepo.loadCalls[e.chapterIndex])
         }
     }
 
@@ -282,21 +271,21 @@ class ReaderViewModelContinuousTest {
 
         val failed = entry(vm, 2)
         assertEquals(ContinuousChapterState.FAILED, failed.state)
-        assertTrue("OFFLINE 应可重试", failed.canRetry)
-        assertEquals(1, fixture.service.loadCalls[2])
+        assertTrue("未缓存章应可重试", failed.canRetry)
+        assertEquals("本地直读应有 1 次尝试", 1, fixture.chapterRepo.loadCalls[2])
         // items 结构：Divider + ChapterFailed
         assertTrue(failed.items[0] is ReaderItem.ChapterDivider)
         val failedItem = failed.items[1] as ReaderItem.ChapterFailed
         assertEquals(2, failedItem.chapterIndex)
         assertTrue(failedItem.canRetry)
 
-        // 网络恢复 → 手动重试 → READY（第二次请求）
+        // 网络恢复 → 手动重试（唯一联网入口）→ READY
         fixture.service.failingChapters.clear()
         vm.retryContinuousChapter(2)
         advanceUntilIdle()
 
         assertEquals(ContinuousChapterState.READY, entry(vm, 2).state)
-        assertEquals("重试应重新发起一次请求", 2, fixture.service.loadCalls[2])
+        assertEquals("重试应发起一次网络补录", 1, fixture.service.loadCalls[2])
     }
 
     // ———— 6. charOffset 主锚点保存 ————
@@ -390,7 +379,7 @@ class ReaderViewModelContinuousTest {
 
         assertEquals(1, vm.visibleChapterIndex.value)
         assertEquals(1, vm.uiState.value.chapterIndex)
-        assertEquals(listOf(0, 1, 2), vm.chapterWindow.value.map { it.chapterIndex })
+        assertEquals("全文模式窗口铺满全书", (0 until totalChapters).toList(), vm.chapterWindow.value.map { it.chapterIndex })
         assertEquals("跳章应发出 Divider 定位目标", 1, vm.continuousJumpTarget.value)
 
         vm.consumeContinuousJumpTarget()
@@ -423,7 +412,7 @@ class ReaderViewModelContinuousTest {
         // SCROLL → CONTINUOUS：窗口初始化，当前章播种不重复请求
         fixture.settingsRepo.flow.value = ReaderSettings(readingMode = ReadingMode.CONTINUOUS)
         advanceUntilIdle()
-        assertEquals(listOf(0, 1), vm.chapterWindow.value.map { it.chapterIndex })
+        assertEquals("全文模式窗口铺满全书", (0 until totalChapters).toList(), vm.chapterWindow.value.map { it.chapterIndex })
         assertEquals(ContinuousChapterState.READY, entry(vm, 0).state)
         assertEquals("播种当前章不应重复请求", callsBeforeSwitch, fixture.service.loadCalls[0])
         assertEquals(ContinuousChapterState.READY, entry(vm, 1).state)
@@ -555,7 +544,11 @@ class ReaderViewModelContinuousTest {
             AppResult.Success(Unit)
     }
 
-    private inner class FakeChapterRepository : ChapterRepository {
+    private inner class FakeChapterRepository(
+        private val failingChapters: MutableSet<Int> = mutableSetOf(),
+    ) : ChapterRepository {
+        /** 2.1.7：全文模式本地直读计数（连续性断言口径） */
+        val loadCalls = mutableMapOf<Int, Int>()
         private val metasFlow = MutableStateFlow(buildMetas(totalChapters))
 
         fun emitMetas(count: Int) {
@@ -605,7 +598,22 @@ class ReaderViewModelContinuousTest {
             content: com.mvxxcb.reader.domain.model.ParsedChapterContent,
         ): AppResult<Unit> = AppResult.Success(Unit)
 
-        override suspend fun loadContent(chapterId: Long): ReaderContent? = null
+        override suspend fun loadContent(chapterId: Long): ReaderContent? {
+            val index = (chapterId - 1).toInt()
+            loadCalls[index] = (loadCalls[index] ?: 0) + 1
+            if (index !in 0 until totalChapters) return null
+            if (index in failingChapters) return null
+            val blocks = (0 until blocksPerChapter).map { j ->
+                ContentBlock.Paragraph("c${index}b$j".padEnd(10 + j, 'x'))
+            }
+            return ReaderContent(
+                chapterId = chapterId,
+                chapterIndex = index,
+                bookId = bookId,
+                title = "第${index + 1}章",
+                blocks = blocks,
+            )
+        }
         override suspend fun searchInBook(bookId: Long, query: String, limit: Int): AppResult<List<com.mvxxcb.reader.domain.model.SearchHit>> =
         AppResult.Failure(com.mvxxcb.reader.domain.error.ReaderError.State(com.mvxxcb.reader.domain.error.StateFailure.INVALID_ARGUMENT, "fake: search not supported"))
 

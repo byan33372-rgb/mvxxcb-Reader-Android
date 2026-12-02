@@ -919,17 +919,18 @@ class ReaderViewModel(
         continuousLoadQueue.clear()
     }
 
-    /** 窗口初始化（当前章 ±1 起步，07 §5.2）：metas 未就绪时挂起，待 observeChapterMetas 回调 */
+    /** 窗口初始化（2.1.7 全文模式）：窗口直接铺满全书，全部章节从本地 DB 装载 ——
+     *  阅读体验等同本地 TXT：无换页、无裁剪、无网络请求；未缓存章显示缺失占位（可手动重试）。
+     *  metas 未就绪时挂起，待 observeChapterMetas 回调。 */
     private fun ensureContinuousWindow(center: Int) {
         if (_chapterWindow.value.isNotEmpty()) return
         if (totalChapters <= 0) return
-        val start = (center - 1).coerceAtLeast(0)
-        val end = (center + 1).coerceAtMost(totalChapters - 1)
-        _chapterWindow.value = (start..end).map { idx -> pendingEntry(idx) }
+        _chapterWindow.value = (0 until totalChapters).map { idx -> pendingEntry(idx) }
         // 模式切换场景：既有单章 Ready 内容直接播种当前章条目，避免同章重复请求
         val seeded = _uiState.value.contentState as? ReaderContentState.Ready
-        if (seeded != null && seeded.content.chapterIndex == center) {
-            updateEntry(center) { entry ->
+        if (seeded != null && seeded.content.chapterIndex in 0 until totalChapters) {
+            val seededIndex = seeded.content.chapterIndex
+            updateEntry(seededIndex) { entry ->
                 entry.copy(
                     state = ContinuousChapterState.READY,
                     content = seeded.content,
@@ -940,10 +941,9 @@ class ReaderViewModel(
         } else {
             enqueueContinuousLoad(center, prefetch = false)
         }
-        // 加载顺序：当前章优先；2.1.6：只预取前方章，后方章等用户上滑触发 ——
-        // 后方章提前加载会在视口上方前插，导致打开/跳章时视口被搅动（换页抖动/顶动）
-        val forward = center + 1
-        if (forward <= end) enqueueContinuousLoad(forward, prefetch = true)
+        // 装载顺序：当前章优先，随后向前递进（阅读主方向），最后回补前方章节
+        for (idx in (center + 1) until totalChapters) enqueueContinuousLoad(idx, prefetch = false)
+        for (idx in (center - 1) downTo 0) enqueueContinuousLoad(idx, prefetch = false)
     }
 
     private fun pendingEntry(chapterIndex: Int): ChapterWindowEntry {
@@ -1000,7 +1000,21 @@ class ReaderViewModel(
         if (entry.state == ContinuousChapterState.LOADING || entry.state == ContinuousChapterState.READY) {
             return // 同章不重复请求
         }
-        enqueueContinuousLoad(chapterIndex, prefetch = false)
+        // 2.1.7 全文模式：自动装载只读本地 DB；手动重试是唯一联网补录入口
+        updateEntry(chapterIndex) {
+            it.copy(state = ContinuousChapterState.LOADING, error = null, items = buildLoadingItems(it))
+        }
+        viewModelScope.launch {
+            val outcome = runCatching {
+                readingService.loadChapter(bookId, chapterIndex, preferCache = true)
+            }.getOrElse { e ->
+                AppResult.Failure(ReaderError.Unknown("重试失败", e))
+            }
+            when (outcome) {
+                is AppResult.Success -> markChapterReady(chapterIndex, outcome.value)
+                is AppResult.Failure -> markChapterFailed(chapterIndex, outcome.error)
+            }
+        }
     }
 
     /**
@@ -1047,58 +1061,60 @@ class ReaderViewModel(
         _continuousJumpTarget.value = target
     }
 
-    /** 跳章/初始化窗口重建：保留目标 ±1 内既有条目状态，其余释放（不驻留内存） */
+    /** 跳章定位（2.1.7 全文模式）：窗口已铺满全书，仅确保目标章已就绪/入队 */
     private fun rebuildWindowAround(target: Int) {
         if (totalChapters <= 0) {
             _chapterWindow.value = listOf(pendingEntry(target))
             enqueueContinuousLoad(target, prefetch = false)
             return
         }
-        val start = (target - 1).coerceAtLeast(0)
-        val end = (target + 1).coerceAtMost(totalChapters - 1)
-        val old = _chapterWindow.value.associateBy { it.chapterIndex }
-        _chapterWindow.value = (start..end).map { idx -> old[idx] ?: pendingEntry(idx) }
-        // 当前章优先入队；2.1.6：仅预取前方章（后方章等用户上滑触发，避免前插搅动视口）
-        enqueueContinuousLoad(target, prefetch = false)
-        val forward = target + 1
-        if (forward <= end) {
-            val entry = _chapterWindow.value.first { it.chapterIndex == forward }
-            if (entry.state == ContinuousChapterState.PENDING) {
-                enqueueContinuousLoad(forward, prefetch = true)
-            }
+        if (_chapterWindow.value.isEmpty()) {
+            ensureContinuousWindow(target)
+            return
+        }
+        val entry = _chapterWindow.value.firstOrNull { it.chapterIndex == target }
+        if (entry == null) {
+            // 异常兜底：窗口未覆盖目标 → 重建全文窗口
+            _chapterWindow.value = (0 until totalChapters).map { idx -> pendingEntry(idx) }
+            enqueueContinuousLoad(target, prefetch = false)
+            for (idx in (target + 1) until totalChapters) enqueueContinuousLoad(idx, prefetch = false)
+            for (idx in (target - 1) downTo 0) enqueueContinuousLoad(idx, prefetch = false)
+        } else if (entry.state == ContinuousChapterState.PENDING) {
+            enqueueContinuousLoad(target, prefetch = false)
         }
     }
 
-    /** 目录更新：刷新窗口元数据（标题/ID/BookEnd 归属），越界条目移除，可见章钳制 */
+    /** 目录更新（2.1.7 全文模式）：窗口铺满全书，刷新元数据，新章节补入队 */
     private fun onContinuousMetasChanged() {
-        val window = _chapterWindow.value
-        if (window.isEmpty()) {
+        if (_chapterWindow.value.isEmpty()) {
             ensureContinuousWindow(_visibleChapterIndex.value)
             return
         }
-        _chapterWindow.value = window.mapNotNull { entry ->
-            if (totalChapters > 0 && entry.chapterIndex >= totalChapters) {
-                null // 目录缩减：越界条目释放
+        if (totalChapters <= 0) {
+            syncVisibleChapterState()
+            return
+        }
+        val old = _chapterWindow.value.associateBy { it.chapterIndex }
+        val rebuilt = (0 until totalChapters).map { idx ->
+            val prev = old[idx] ?: pendingEntry(idx)
+            val meta = chapterMetas.getOrNull(idx)
+            val updated = prev.copy(
+                chapterId = meta?.id ?: prev.chapterId,
+                title = meta?.title ?: prev.title,
+            )
+            if (updated.state == ContinuousChapterState.READY && updated.content != null) {
+                updated.copy(items = buildReadyItems(updated, updated.content))
             } else {
-                val meta = chapterMetas.getOrNull(entry.chapterIndex)
-                val updated = entry.copy(
-                    chapterId = meta?.id ?: entry.chapterId,
-                    title = meta?.title ?: entry.title,
-                )
-                if (updated.state == ContinuousChapterState.READY && updated.content != null) {
-                    updated.copy(items = buildReadyItems(updated, updated.content))
-                } else {
-                    updated
-                }
+                updated
             }
         }
+        _chapterWindow.value = rebuilt
         if (totalChapters in 1.._visibleChapterIndex.value) {
             _visibleChapterIndex.value = totalChapters - 1
         }
-        // 目录缩减导致可见章不在窗口内 → 重围绕（07 §5.4 恢复矩阵「目录更新」钳制语义）
-        if (_chapterWindow.value.none { it.chapterIndex == _visibleChapterIndex.value }) {
-            rebuildWindowAround(_visibleChapterIndex.value)
-        }
+        // 新加入目录的章节（PENDING）补入队
+        rebuilt.filter { it.state == ContinuousChapterState.PENDING }
+            .forEach { enqueueContinuousLoad(it.chapterIndex, prefetch = false) }
         syncVisibleChapterState()
     }
 
@@ -1128,7 +1144,6 @@ class ReaderViewModel(
         if (entry?.state == ContinuousChapterState.READY && entry.content != null) {
             currentChapterId = entry.content.chapterId
         }
-        trimReadyEntries()
     }
 
     // ———— 窗口加载（单 Job 串行；同一章不重复请求） ————
@@ -1154,23 +1169,27 @@ class ReaderViewModel(
         continuousLoadWorker = viewModelScope.launch {
             while (continuousLoadQueue.isNotEmpty()) {
                 val request = continuousLoadQueue.removeFirst()
-                if (request.prefetch && _uiState.value.settings.autoPrefetchNext) {
-                    // 07 §5.2：追加前预写缓存（静默失败；串行避免与正文加载重复请求同一章）
-                    runCatching {
-                        cacheManager.prefetchNeighborhood(bookId, request.chapterIndex, radius = 1)
-                    }
-                }
                 val entry = _chapterWindow.value.firstOrNull {
                     it.chapterIndex == request.chapterIndex
                 }
                 if (entry == null || entry.state != ContinuousChapterState.LOADING) {
-                    continue // 窗口已重建/裁剪/退出：丢弃过期请求
+                    continue // 窗口已重建/退出：丢弃过期请求
                 }
-                when (
-                    val result = readingService.loadChapter(bookId, request.chapterIndex, preferCache = true)
-                ) {
-                    is AppResult.Success -> markChapterReady(request.chapterIndex, result.value)
-                    is AppResult.Failure -> markChapterFailed(request.chapterIndex, result.error)
+                // 2.1.7 全文模式：只读本地 DB，阅读过程零网络请求；
+                // 未缓存章 → 缺失占位（可手动重试联网补录），绝不阻塞阅读
+                val chapterId = entry.chapterId
+                if (chapterId == null) {
+                    markChapterFailed(request.chapterIndex, ReaderError.State(StateFailure.CHAPTER_NOT_FOUND, null))
+                    continue
+                }
+                val cached = runCatching { chapterRepository.loadContent(chapterId) }.getOrNull()
+                if (cached != null) {
+                    markChapterReady(request.chapterIndex, cached)
+                } else {
+                    markChapterFailed(
+                        request.chapterIndex,
+                        ReaderError.State(StateFailure.CHAPTER_NOT_CACHED, "本地未缓存（全文模式）"),
+                    )
                 }
             }
         }
@@ -1187,7 +1206,6 @@ class ReaderViewModel(
             )
         }
         if (chapterIndex == _visibleChapterIndex.value) syncVisibleChapterState()
-        trimReadyEntries()
         maybeEmitRestoreTarget(chapterIndex)
     }
 
@@ -1203,41 +1221,7 @@ class ReaderViewModel(
         if (chapterIndex == _visibleChapterIndex.value) syncVisibleChapterState()
     }
 
-    /** LRU 裁剪：Ready 章节数 >MAX → 距可见章最远者回 PENDING（content/items 释放，Meta 保留）。
-     *  2.1.1：可见章前后各一章在保护圈内。
-     *  2.1.6：滚动期间推迟裁剪（避免手势中移除视口上方条目的可见跳跃），停止滚动后补做。 */
-    private fun trimReadyEntries() {
-        if (userScrolling) {
-            trimDeferred = true
-            return
-        }
-        var window = _chapterWindow.value
-        val visible = _visibleChapterIndex.value
-        while (window.count { it.state == ContinuousChapterState.READY } > MAX_READY_CHAPTERS) {
-            val farthest = window
-                .filter {
-                    it.state == ContinuousChapterState.READY &&
-                        abs(it.chapterIndex - visible) > 1
-                }
-                .maxByOrNull { abs(it.chapterIndex - visible) }
-                ?: break
-            window = window.map { entry ->
-                if (entry.chapterIndex == farthest.chapterIndex) {
-                    entry.copy(
-                        state = ContinuousChapterState.PENDING,
-                        content = null,
-                        error = null,
-                        items = emptyList(),
-                    )
-                } else {
-                    entry
-                }
-            }
-        }
-        _chapterWindow.value = window
-    }
-
-    private fun updateEntry(chapterIndex: Int, transform: (ChapterWindowEntry) -> ChapterWindowEntry) {
+        private fun updateEntry(chapterIndex: Int, transform: (ChapterWindowEntry) -> ChapterWindowEntry) {
         _chapterWindow.update { list ->
             list.map { if (it.chapterIndex == chapterIndex) transform(it) else it }
         }
@@ -1304,7 +1288,6 @@ class ReaderViewModel(
         if (!scrolling && trimDeferred) {
             trimDeferred = false
             InteractionJournal.record("VM", "trim deferred applied")
-            trimReadyEntries()
         }
     }
 

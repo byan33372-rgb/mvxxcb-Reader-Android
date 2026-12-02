@@ -199,17 +199,17 @@ class ReaderViewModelContinuousTest {
     fun `全文模式_每章仅本地直读一次且尾触发幂等`() = runTest(testDispatcher) {
         val (vm, fixture) = newContinuousViewModel(initialChapterIndex = 0)
 
-        // 全文模式：初始化即装载全书，每章仅一次本地直读
+        // 全文模式：打开即整本一次批量装载
+        assertEquals("应恰好批量装载一次", 1, fixture.chapterRepo.bulkLoadCalls)
         (0 until totalChapters).forEach { idx ->
-            assertEquals("第${idx}章应恰好直读一次", 1, fixture.chapterRepo.loadCalls[idx])
             assertEquals(ContinuousChapterState.READY, entry(vm, idx).state)
         }
         // 章尾触发在全文模式为幂等空操作（窗口已覆盖全书）
-        val before = fixture.chapterRepo.loadCalls.toMap()
+        val before = fixture.chapterRepo.bulkLoadCalls
         vm.onContinuousNearWindowEnd()
         vm.onContinuousNearWindowEnd()
         advanceUntilIdle()
-        assertEquals("尾触发不应产生额外请求", before, fixture.chapterRepo.loadCalls)
+        assertEquals("尾触发不应产生额外装载", before, fixture.chapterRepo.bulkLoadCalls)
     }
 
     // ———— 3. 锚点上报不触发重复加载，章内分数同步 ————
@@ -251,10 +251,8 @@ class ReaderViewModelContinuousTest {
         // 末章 Ready → items 含 BookEnd
         val last = window.first { it.chapterIndex == totalChapters - 1 }
         assertTrue(last.items.last() is ReaderItem.BookEnd)
-        // 每章仅直读一次（无重复请求）
-        window.forEach { e ->
-            assertEquals("第${e.chapterIndex}章应恰好直读一次", 1, fixture.chapterRepo.loadCalls[e.chapterIndex])
-        }
+        // 打开即整本一次批量装载（之后不再有任何装载/插入）
+        assertEquals("应恰好批量装载一次", 1, fixture.chapterRepo.bulkLoadCalls)
     }
 
     // ———— 5. 失败 → FAILED 占位（可重试）→ 重试成功 ————
@@ -272,7 +270,7 @@ class ReaderViewModelContinuousTest {
         val failed = entry(vm, 2)
         assertEquals(ContinuousChapterState.FAILED, failed.state)
         assertTrue("未缓存章应可重试", failed.canRetry)
-        assertEquals("本地直读应有 1 次尝试", 1, fixture.chapterRepo.loadCalls[2])
+        assertEquals("打开即整本批量装载一次", 1, fixture.chapterRepo.bulkLoadCalls)
         // items 结构：Divider + ChapterFailed
         assertTrue(failed.items[0] is ReaderItem.ChapterDivider)
         val failedItem = failed.items[1] as ReaderItem.ChapterFailed
@@ -598,6 +596,24 @@ class ReaderViewModelContinuousTest {
             content: com.mvxxcb.reader.domain.model.ParsedChapterContent,
         ): AppResult<Unit> = AppResult.Success(Unit)
 
+        /** 2.1.8：全文模式批量装载计数（打开即装载一次） */
+        var bulkLoadCalls = 0
+
+        override suspend fun loadAllCachedContents(bookId: Long): List<ReaderContent> {
+            bulkLoadCalls += 1
+            return (0 until totalChapters).filter { it !in failingChapters }.map { index ->
+                val blocks = (0 until blocksPerChapter).map { j ->
+                    ContentBlock.Paragraph("c${index}b$j".padEnd(10 + j, 'x'))
+                }
+                ReaderContent(
+                    chapterId = index + 1L,
+                    chapterIndex = index,
+                    bookId = bookId,
+                    title = "第${index + 1}章",
+                    blocks = blocks,
+                )
+            }
+        }
         override suspend fun loadContent(chapterId: Long): ReaderContent? {
             val index = (chapterId - 1).toInt()
             loadCalls[index] = (loadCalls[index] ?: 0) + 1

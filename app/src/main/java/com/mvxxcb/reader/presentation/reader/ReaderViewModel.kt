@@ -257,6 +257,9 @@ class ReaderViewModel(
 
     private var continuousActive = false
 
+    /** 2.1.8：整本批量装载进行中（防重入；装载期间 Host 显示加载态） */
+    private var bulkLoading = false
+
     /** 2.1.6：用户滚动中（Host 上报）：滚动期间推迟 LRU 裁剪，避免手势中条目移除造成可见跳跃 */
     private var userScrolling = false
     private var trimDeferred = false
@@ -919,31 +922,50 @@ class ReaderViewModel(
         continuousLoadQueue.clear()
     }
 
-    /** 窗口初始化（2.1.7 全文模式）：窗口直接铺满全书，全部章节从本地 DB 装载 ——
-     *  阅读体验等同本地 TXT：无换页、无裁剪、无网络请求；未缓存章显示缺失占位（可手动重试）。
-     *  metas 未就绪时挂起，待 observeChapterMetas 回调。 */
+    /** 窗口初始化（2.1.8 全文模式·一次性装载）：
+     *  打开书籍时用**单次批量查询**把整本已缓存正文装入并一次性发布（装载期间显示加载态），
+     *  发布后列表不再发生任何增删 → 无插入/无补偿/无抖动，等同打开本地 TXT。
+     *  未缓存章显示缺失占位（手动重试是唯一联网入口）。metas 未就绪时挂起待回调。 */
     private fun ensureContinuousWindow(center: Int) {
         if (_chapterWindow.value.isNotEmpty()) return
         if (totalChapters <= 0) return
-        _chapterWindow.value = (0 until totalChapters).map { idx -> pendingEntry(idx) }
-        // 模式切换场景：既有单章 Ready 内容直接播种当前章条目，避免同章重复请求
-        val seeded = _uiState.value.contentState as? ReaderContentState.Ready
-        if (seeded != null && seeded.content.chapterIndex in 0 until totalChapters) {
-            val seededIndex = seeded.content.chapterIndex
-            updateEntry(seededIndex) { entry ->
-                entry.copy(
-                    state = ContinuousChapterState.READY,
-                    content = seeded.content,
-                    chapterId = seeded.content.chapterId,
-                    items = buildReadyItems(entry, seeded.content),
-                )
+        if (bulkLoading) return
+        bulkLoading = true
+        viewModelScope.launch {
+            val contents = runCatching { chapterRepository.loadAllCachedContents(bookId) }
+                .getOrDefault(emptyList())
+            val byIndex = contents.associateBy { it.chapterIndex }.toMutableMap()
+            // 模式切换场景：既有单章 Ready 内容直接采用，避免同章重复请求
+            (_uiState.value.contentState as? ReaderContentState.Ready)?.let { seeded ->
+                byIndex.putIfAbsent(seeded.content.chapterIndex, seeded.content)
             }
-        } else {
-            enqueueContinuousLoad(center, prefetch = false)
+            val built = (0 until totalChapters).map { idx ->
+                val base = pendingEntry(idx)
+                val content = byIndex[idx]
+                if (content != null) {
+                    base.copy(
+                        state = ContinuousChapterState.READY,
+                        content = content,
+                        chapterId = content.chapterId,
+                        items = buildReadyItems(base, content),
+                    )
+                } else {
+                    val error = ReaderError.State(StateFailure.CHAPTER_NOT_CACHED, "本地未缓存（全文模式）")
+                    base.copy(
+                        state = ContinuousChapterState.FAILED,
+                        error = error,
+                        canRetry = true,
+                        items = buildFailedItems(base, error, true),
+                    )
+                }
+            }
+            _chapterWindow.value = built
+            bulkLoading = false
+            InteractionJournal.record("VM", "bulk loaded total=${built.size} cached=${contents.size}")
+            maybeEmitRestoreTarget(center)
+            maybeEmitSearchJump(center)
+            syncVisibleChapterState()
         }
-        // 装载顺序：当前章优先，随后向前递进（阅读主方向），最后回补前方章节
-        for (idx in (center + 1) until totalChapters) enqueueContinuousLoad(idx, prefetch = false)
-        for (idx in (center - 1) downTo 0) enqueueContinuousLoad(idx, prefetch = false)
     }
 
     private fun pendingEntry(chapterIndex: Int): ChapterWindowEntry {

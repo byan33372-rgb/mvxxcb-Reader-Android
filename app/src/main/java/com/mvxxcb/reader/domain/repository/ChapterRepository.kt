@@ -13,6 +13,8 @@ interface ChapterRepository {
         com.mvxxcb.reader.common.result.AppResult<Unit>
     /** 读正文（反序列化为 ReaderContent；未缓存返回 null） */
     suspend fun loadContent(chapterId: Long): com.mvxxcb.reader.domain.model.ReaderContent?
+    /** 2.1.8 全文模式：一次批量读取整本已缓存正文（按章序） */
+    suspend fun loadAllCachedContents(bookId: Long): List<com.mvxxcb.reader.domain.model.ReaderContent>
     suspend fun deleteContent(chapterId: Long): com.mvxxcb.reader.common.result.AppResult<Unit>
 
     /**

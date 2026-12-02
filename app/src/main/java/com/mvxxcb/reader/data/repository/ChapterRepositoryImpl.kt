@@ -121,6 +121,18 @@ class ChapterRepositoryImpl(
         )
     }
 
+
+    override suspend fun loadAllCachedContents(bookId: Long): List<ReaderContent> =
+        chapterDao.getCachedContents(bookId).mapNotNull { row ->
+            val blocks = ContentBlockCodec.blocksFromJson(row.content) ?: return@mapNotNull null
+            ReaderContent(
+                chapterId = row.id,
+                chapterIndex = row.chapterIndex,
+                bookId = bookId,
+                title = row.title,
+                blocks = blocks,
+            )
+        }
     override suspend fun deleteContent(chapterId: Long): AppResult<Unit> = try {
         chapterDao.deleteContent(chapterId)
         AppResult.Success(Unit)

@@ -169,6 +169,21 @@ interface ChapterDao {
     @Query("SELECT IFNULL(SUM(LENGTH(content)), 0) FROM chapters WHERE bookId = :bookId AND isCached = 1")
     fun observeTotalChars(bookId: Long): Flow<Long>
 
+    // ———— 全文模式批量读取（2.1.8）：一次取整本已缓存正文，打开即装载 ————
+
+    data class CachedContentRow(
+        val id: Long,
+        val chapterIndex: Int,
+        val title: String,
+        val content: String,
+    )
+
+    @Query(
+        "SELECT id, chapterIndex, title, content FROM chapters " +
+            "WHERE bookId = :bookId AND isCached = 1 AND content IS NOT NULL ORDER BY chapterIndex ASC"
+    )
+    suspend fun getCachedContents(bookId: Long): List<CachedContentRow>
+
     // ———— 书内全文搜索（契约 v1.2）————
 
     /** 命中章节的轻量行（含 content 供片段提取；仅扫描已缓存章节） */

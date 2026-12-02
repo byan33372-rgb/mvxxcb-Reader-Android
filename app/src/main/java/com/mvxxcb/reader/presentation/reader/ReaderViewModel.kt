@@ -257,6 +257,10 @@ class ReaderViewModel(
 
     private var continuousActive = false
 
+    /** 2.1.6：用户滚动中（Host 上报）：滚动期间推迟 LRU 裁剪，避免手势中条目移除造成可见跳跃 */
+    private var userScrolling = false
+    private var trimDeferred = false
+
     /** 2.1.2：启动期目标章（目录点击/恢复入口）。首次 startContinuous 强制以此为准——
      *  设置流可能在 init 协程之前触发 onSettingsChanged → startContinuous(uiState.chapterIndex=0)，
      *  旧实现会让窗口错误建立在 0..2（症状：目录点击后始终落在前三章）。 */
@@ -936,10 +940,10 @@ class ReaderViewModel(
         } else {
             enqueueContinuousLoad(center, prefetch = false)
         }
-        // 加载顺序：当前章优先，再两侧（单 Job 串行 FIFO）
-        (start..end).filter { it != center }.forEach { idx ->
-            enqueueContinuousLoad(idx, prefetch = idx == end)
-        }
+        // 加载顺序：当前章优先；2.1.6：只预取前方章，后方章等用户上滑触发 ——
+        // 后方章提前加载会在视口上方前插，导致打开/跳章时视口被搅动（换页抖动/顶动）
+        val forward = center + 1
+        if (forward <= end) enqueueContinuousLoad(forward, prefetch = true)
     }
 
     private fun pendingEntry(chapterIndex: Int): ChapterWindowEntry {
@@ -1054,12 +1058,13 @@ class ReaderViewModel(
         val end = (target + 1).coerceAtMost(totalChapters - 1)
         val old = _chapterWindow.value.associateBy { it.chapterIndex }
         _chapterWindow.value = (start..end).map { idx -> old[idx] ?: pendingEntry(idx) }
-        // 当前章优先入队，再入队两侧未就绪章
+        // 当前章优先入队；2.1.6：仅预取前方章（后方章等用户上滑触发，避免前插搅动视口）
         enqueueContinuousLoad(target, prefetch = false)
-        (start..end).filter { it != target }.forEach { idx ->
-            val entry = _chapterWindow.value.first { it.chapterIndex == idx }
+        val forward = target + 1
+        if (forward <= end) {
+            val entry = _chapterWindow.value.first { it.chapterIndex == forward }
             if (entry.state == ContinuousChapterState.PENDING) {
-                enqueueContinuousLoad(idx, prefetch = idx == end)
+                enqueueContinuousLoad(forward, prefetch = true)
             }
         }
     }
@@ -1198,9 +1203,14 @@ class ReaderViewModel(
         if (chapterIndex == _visibleChapterIndex.value) syncVisibleChapterState()
     }
 
-    /** LRU 裁剪：Ready 章节数 >5 → 距可见章最远者回 PENDING（content/items 释放，Meta 保留）。
-     *  2.1.1：可见章前后各一章在保护圈内，避免往回滑时"缺一章"（高频回溯区被打回 PENDING）。 */
+    /** LRU 裁剪：Ready 章节数 >MAX → 距可见章最远者回 PENDING（content/items 释放，Meta 保留）。
+     *  2.1.1：可见章前后各一章在保护圈内。
+     *  2.1.6：滚动期间推迟裁剪（避免手势中移除视口上方条目的可见跳跃），停止滚动后补做。 */
     private fun trimReadyEntries() {
+        if (userScrolling) {
+            trimDeferred = true
+            return
+        }
         var window = _chapterWindow.value
         val visible = _visibleChapterIndex.value
         while (window.count { it.state == ContinuousChapterState.READY } > MAX_READY_CHAPTERS) {
@@ -1286,6 +1296,16 @@ class ReaderViewModel(
 
     fun consumeContinuousRestoreTarget() {
         _continuousRestoreTarget.value = null
+    }
+
+    /** Host 上报滚动状态（2.1.6）：停止滚动时补做被推迟的 LRU 裁剪 */
+    fun onContinuousScrollStateChanged(scrolling: Boolean) {
+        userScrolling = scrolling
+        if (!scrolling && trimDeferred) {
+            trimDeferred = false
+            InteractionJournal.record("VM", "trim deferred applied")
+            trimReadyEntries()
+        }
     }
 
     fun consumeContinuousJumpTarget() {
@@ -1390,6 +1410,9 @@ class ReaderViewModel(
 
         /** 连续模式窗口驻留上限：Ready 章节数（07 §5.2，LRU 裁剪回 PENDING） */
         private const val MAX_READY_CHAPTERS = 5
+
+        /** 2.1.6：后方章仅在距可见章超过该距离时才允许裁剪（避免移除视口上方条目顶动页面） */
+        private const val TRIM_BEHIND_DISTANCE = 4
 
         /** 手动 DI 创建入口（契约 02 §0.6） */
         fun factory(

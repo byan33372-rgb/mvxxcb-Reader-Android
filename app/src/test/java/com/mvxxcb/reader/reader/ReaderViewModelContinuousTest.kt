@@ -168,12 +168,17 @@ class ReaderViewModelContinuousTest {
 
         val window = vm.chapterWindow.value
         assertEquals(listOf(2, 3, 4), window.map { it.chapterIndex })
-        window.forEach { entry ->
-            assertEquals("窗口条目应全部就绪（全缓存假体）", ContinuousChapterState.READY, entry.state)
+        // 2.1.6：中心章与前方章预加载；后方章懒加载（等用户上滑触发，避免前插搅动视口）
+        listOf(3, 4).forEach { idx ->
+            val entry = window.first { it.chapterIndex == idx }
+            assertEquals("中心/前方章应就绪", ContinuousChapterState.READY, entry.state)
             assertEquals("标题取自 ChapterMeta", "第${entry.chapterIndex + 1}章", entry.title)
             assertEquals("chapterId 取自 ChapterMeta", entry.chapterIndex + 1L, entry.chapterId)
             assertTrue("Ready 条目应含正文内容", entry.content != null)
         }
+        val behind = window.first { it.chapterIndex == 2 }
+        assertEquals("后方章保持 PENDING（懒加载）", ContinuousChapterState.PENDING, behind.state)
+        assertTrue("懒加载章无 items", behind.items.isEmpty())
         // 条目 items 结构：Divider + 段落块
         val current = entry(vm, 3)
         assertEquals(ReaderItem.ChapterDivider::class, current.items.first()::class)

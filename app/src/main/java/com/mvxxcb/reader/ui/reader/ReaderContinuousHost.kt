@@ -51,6 +51,7 @@ import com.mvxxcb.reader.ui.components.ErrorText
 import com.mvxxcb.reader.ui.theme.StateTokens
 import com.mvxxcb.reader.ui.theme.spacing
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 
 /** 章尾自动加载触发阈值：倒数 3 项可见（07 §5.2 末章倒数 3 屏语义，按 item 计） */
@@ -71,6 +72,7 @@ fun ReaderContinuousHost(
     onNearWindowStart: () -> Unit,
     onRetryChapter: (chapterIndex: Int) -> Unit,
     onRestoreConsumed: () -> Unit,
+    onScrollStateChanged: (Boolean) -> Unit = {},
     onJumpConsumed: () -> Unit,
     onToggleToolbar: () -> Unit,
     modifier: Modifier = Modifier,
@@ -159,6 +161,8 @@ fun ReaderContinuousHost(
             return@LaunchedEffect
         }
         val key = passiveAnchor.key ?: return@LaunchedEffect
+        // 2.1.6：滑动中不做被动纠正——scrollToItem 会打断手势/产生肉眼可见的"拉回"抖动
+        if (listState.isScrollInProgress) return@LaunchedEffect
         val index = items.indexOfFirst { it.lazyKey() == key }
         if (index >= 0 && index != passiveAnchor.index) {
             InteractionJournal.record(

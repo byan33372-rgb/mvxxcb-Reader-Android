@@ -151,6 +151,7 @@ fun ReaderScreen(
                 onNearWindowStart = viewModel::onContinuousNearWindowStart,
                 onRetryChapter = viewModel::retryContinuousChapter,
                 onRestoreConsumed = viewModel::consumeContinuousRestoreTarget,
+                onScrollStateChanged = viewModel::onContinuousScrollStateChanged,
                 onJumpConsumed = viewModel::consumeContinuousJumpTarget,
                 onToggleToolbar = viewModel::toggleToolbar,
             )

@@ -26,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import com.mvxxcb.reader.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,7 +53,7 @@ fun ReaderBlock(
     when (block) {
         is ContentBlock.Paragraph -> Text(
             text = block.text,
-            style = readerBodyStyle(settings, Color(theme.textPrimary)),
+            style = readerBodyStyle(settings, readerTextColor(theme)),
             modifier = modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick),
@@ -96,7 +98,7 @@ fun ReaderPageContent(
             } else {
                 Text(
                     text = item.text.orEmpty(),
-                    style = readerBodyStyle(settings, Color(theme.textPrimary)),
+                    style = readerBodyStyle(settings, readerTextColor(theme)),
                 )
             }
         }
@@ -155,15 +157,20 @@ private fun blockCharCount(block: ContentBlock): Int = when (block) {
     is ContentBlock.Image -> 1
 }
 
-/** 正文样式：行高 = fontSize * multiplier，与引擎测量口径一致（02 §9 / R5 风险缓解） */
-@Composable
-internal fun readerBodyStyle(settings: ReaderSettings, color: Color): TextStyle = TextStyle(
-    fontSize = settings.fontSizeSp.sp,
-    lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
-    fontFamily = composeFontFamily(settings.fontFamily),
-    fontWeight = if (settings.boldText) FontWeight.Bold else FontWeight.Normal,
-    color = color,
-)
+/** 2.1.11：浅色主题正文纯黑；深色主题保持主题前色 */
+internal fun readerTextColor(theme: ReaderTheme): Color =
+    if (theme.isDark) Color(theme.textPrimary) else Color.Black
+
+/** 正文样式：行高 = fontSize * multiplier，与引擎测量口径一致（02 §9 / R5 风险缓解）。
+     *  2.1.11：内置微软雅黑 Bold 字体包，正文恒定粗体（用户指定）。 */
+    @Composable
+    internal fun readerBodyStyle(settings: ReaderSettings, color: Color): TextStyle = TextStyle(
+        fontSize = settings.fontSizeSp.sp,
+        lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
+        fontFamily = FontFamily(Font(R.font.msyh_bold, weight = FontWeight.Bold)),
+        fontWeight = FontWeight.Bold,
+        color = color,
+    )
 
 /** 图片占位：高度 = 一个正文行高（与引擎分页占位一致）；真实图按宽填充 */
 @Composable

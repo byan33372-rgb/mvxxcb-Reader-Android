@@ -46,6 +46,8 @@ data class CatalogUiState(
     val isRefreshing: Boolean = false,
     val requiresReview: Boolean = false,          // 上次合并 matchedRatio < 0.6
     val error: ReaderError? = null,
+    /** 2.1.11：刷新结果 Snackbar 文案（含新增章数；消费后置空） */
+    val refreshMessage: String? = null,
 )
 
 sealed interface CatalogEvent {
@@ -128,6 +130,23 @@ class CatalogViewModel(
                 }
             }.onFailure { error ->
                 _uiState.update { it.copy(isRefreshing = false, error = error) }
+            }
+        }
+    }
+
+    /** 消费刷新结果文案 */
+    fun consumeRefreshMessage() {
+        _uiState.update { it.copy(refreshMessage = null) }
+    }
+
+    /** 2.1.11：刷新后发现新章节 → 一键增量采集（联网；完成后可在书详情导出新 TXT） */
+    fun downloadNewChapters() {
+        viewModelScope.launch {
+            when (val r = readingService.downloadWholeBook(bookId)) {
+                is com.mvxxcb.reader.common.result.AppResult.Success ->
+                    _uiState.update { it.copy(refreshMessage = "采集任务已开始，完成后可在书详情导出 TXT") }
+                is com.mvxxcb.reader.common.result.AppResult.Failure ->
+                    _uiState.update { it.copy(refreshMessage = "采集启动失败（网络或任务冲突）", error = r.error) }
             }
         }
     }

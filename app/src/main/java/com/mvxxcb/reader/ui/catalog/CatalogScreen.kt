@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,13 +44,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.mvxxcb.reader.di.AppContainer
 import com.mvxxcb.reader.domain.model.ChapterMeta
 import com.mvxxcb.reader.presentation.catalog.CatalogEvent
@@ -82,6 +86,19 @@ fun CatalogScreen(
     val state by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // 2.1.11：刷新结果提示（新增章节 → 提供“采集新章”直达操作）
+    LaunchedEffect(state.refreshMessage) {
+        val msg = state.refreshMessage ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = msg,
+            actionLabel = if (msg.contains("新增")) "采集新章" else null,
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.downloadNewChapters()
+        viewModel.consumeRefreshMessage()
+    }
 
     // 接近列表底部 → 自动 loadMore（200 条窗口，01 §8）
     val shouldLoadMore by remember {
@@ -136,7 +153,16 @@ fun CatalogScreen(
                     IconButton(onClick = { viewModel.toggleSort() }) {
                         Icon(Icons.Filled.SwapVert, contentDescription = if (state.sort == CatalogSort.ASC) "切换倒序" else "切换正序")
                     }
-                    IconButton(onClick = { viewModel.refreshCatalog() }, enabled = !state.isRefreshing) {
+                    IconButton(
+                        onClick = {
+                            if (!isNetworkAvailable(context)) {
+                                scope.launch { snackbarHostState.showSnackbar("需要联网才能更新目录") }
+                            } else {
+                                viewModel.refreshCatalog()
+                            }
+                        },
+                        enabled = !state.isRefreshing,
+                    ) {
                         if (state.isRefreshing) {
                             CircularProgressIndicator(modifier = Modifier.size(MaterialTheme.spacing.iconMd))
                         } else {
@@ -319,4 +345,13 @@ private fun CatalogChapterItem(
             }
         },
     )
+}
+
+/** 2.1.11：当前是否有可用网络（刷新目录仅联网时可用） */
+private fun isNetworkAvailable(context: android.content.Context): Boolean {
+    val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+        as? android.net.ConnectivityManager ?: return false
+    val net = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(net) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }

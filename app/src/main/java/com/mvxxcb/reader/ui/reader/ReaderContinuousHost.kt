@@ -262,8 +262,8 @@ fun ReaderContinuousHost(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 36.dp,
-                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 44.dp,
+                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 36.dp,
             ),
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(settings.paragraphSpacingDp.dp),

@@ -96,10 +96,25 @@ class DefaultReadingService(
         val book = bookRepository.getBook(bookId)
             ?: return AppResult.Failure(ReaderError.State(StateFailure.BOOK_NOT_FOUND, debugDetail = "bookId=$bookId"))
         val target = book.catalogUrl ?: book.sourceUrl
+        // 2.1.11 现场排查：刷新目标与结果全量落 logcat（反馈轨迹另行记录）
+        logger.i(TAG, "refreshCatalog start bookId=$bookId target=${target?.substringBefore('?')}")
         return when (val outcome = pipeline.parseCatalog(ParseRequest(target))) {
-            is com.mvxxcb.reader.parser.core.ParseOutcome.Failure -> AppResult.Failure(outcome.error)
-            is com.mvxxcb.reader.parser.core.ParseOutcome.Success ->
-                chapterRepository.replaceCatalog(bookId, outcome.data)
+            is com.mvxxcb.reader.parser.core.ParseOutcome.Failure -> {
+                logger.w(TAG, "refreshCatalog 目录解析失败 bookId=$bookId target=${target?.substringBefore('?')} error=${outcome.error}")
+                AppResult.Failure(outcome.error)
+            }
+            is com.mvxxcb.reader.parser.core.ParseOutcome.Success -> {
+                logger.i(TAG, "refreshCatalog 解析成功 bookId=$bookId chapters=${outcome.data.chapters.size}")
+                val merged = chapterRepository.replaceCatalog(bookId, outcome.data)
+                when (merged) {
+                    is AppResult.Success -> logger.i(
+                        TAG,
+                        "refreshCatalog 合并完成 bookId=$bookId added=${merged.value.added} unchanged=${merged.value.unchanged} updatedUrl=${merged.value.updatedUrl} missing=${merged.value.markedMissing} ratio=${merged.value.matchedRatio}",
+                    )
+                    is AppResult.Failure -> logger.w(TAG, "refreshCatalog 合并失败 bookId=$bookId error=${merged.error}")
+                }
+                merged
+            }
         }
     }
 

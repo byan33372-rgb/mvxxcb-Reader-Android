@@ -27,8 +27,8 @@ android {
         applicationId = "com.mvxxcb.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.1.8"
+        versionCode = 12
+        versionName = "2.1.9"
         vectorDrawables { useSupportLibrary = true }
     }
 

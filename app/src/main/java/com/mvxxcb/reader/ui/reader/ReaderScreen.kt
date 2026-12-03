@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
@@ -87,19 +89,21 @@ fun ReaderScreen(
     val searchResultsLoading by viewModel.searching.collectAsState()
     val continuousJumpTarget by viewModel.continuousJumpTarget.collectAsState()
 
-    // —— 系统时间（2.1.0：阅读界面右下角状态指示；UI 层计时，30s 更新，不进 ViewModel 单测链路）——
-    var systemTime by remember { mutableStateOf(formatSystemTime()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            systemTime = formatSystemTime()
-        }
-    }
-
     val theme = ReaderThemes.of(state.settings.backgroundTheme)
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val activity = context.findActivity()
+
+    // —— 状态 HUD 计时（2.1.9）：时间 + 电量，30s 刷新；UI 层计时，不进 ViewModel 单测链路 ——
+    var systemTime by remember { mutableStateOf(formatSystemTime()) }
+    var batteryPercent by remember { mutableStateOf(readBatteryPercent(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            systemTime = formatSystemTime()
+            batteryPercent = readBatteryPercent(context)
+        }
+    }
 
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showBookmarkSheet by remember { mutableStateOf(false) }
@@ -224,26 +228,41 @@ fun ReaderScreen(
             )
         }
 
-        // —— 持久状态指示器（2.1.0：左上角章节号 + 右下角系统时间；沉浸模式常驻） ——
-        if (!state.toolbarVisible) {
-            val statusColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        // —— 阅读状态 HUD（2.1.9）：上排 左=章节 / 右=电量+时间；下中 = 章进度·总进度 ——
+        // 常驻显示（工具栏展开时被其覆盖）；内容区上下留白由 Host contentPadding 保证不压字
+        val hudColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = "第${state.chapterIndex + 1}章",
-                style = MaterialTheme.typography.labelSmall,
-                color = statusColor,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
+                style = MaterialTheme.typography.labelMedium,
+                color = hudColor,
+                modifier = Modifier.weight(1f),
             )
             Text(
-                text = systemTime,
-                style = MaterialTheme.typography.labelSmall,
-                color = statusColor,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
+                text = (batteryPercent?.let { "$it%  " } ?: "") + systemTime,
+                style = MaterialTheme.typography.labelMedium,
+                color = hudColor,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "本章 ${(state.inChapterFraction * 100).roundToInt()}% · 全书 ${state.overallProgress.roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = hudColor,
             )
         }
 
@@ -411,3 +430,9 @@ private fun Context.findActivity(): Activity? {
 /** 系统时间 HH:mm（右下角状态指示，30s 刷新） */
 private fun formatSystemTime(): String =
     java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+
+/** 电池电量百分比（0..100）；取不到返回 null */
+private fun readBatteryPercent(context: Context): Int? =
+    (context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager)
+        ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        ?.takeIf { it in 0..100 }

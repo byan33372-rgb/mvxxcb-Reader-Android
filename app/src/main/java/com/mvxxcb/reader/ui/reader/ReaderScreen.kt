@@ -46,6 +46,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -230,7 +231,7 @@ fun ReaderScreen(
 
         // —— 阅读状态 HUD（2.1.9）：上排 左=章节 / 右=电量+时间；下中 = 章进度·总进度 ——
         // 常驻显示（工具栏展开时被其覆盖）；内容区上下留白由 Host contentPadding 保证不压字
-        val hudColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+        val hudColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -241,13 +242,13 @@ fun ReaderScreen(
         ) {
             Text(
                 text = "第${state.chapterIndex + 1}章",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = hudColor,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = (batteryPercent?.let { "$it%  " } ?: "") + systemTime,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = hudColor,
             )
         }
@@ -261,7 +262,7 @@ fun ReaderScreen(
         ) {
             Text(
                 text = "本章 ${(state.inChapterFraction * 100).roundToInt()}% · 全书 ${state.overallProgress.roundToInt()}%",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = hudColor,
             )
         }

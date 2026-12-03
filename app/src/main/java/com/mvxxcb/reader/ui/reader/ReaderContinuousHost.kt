@@ -258,11 +258,14 @@ fun ReaderContinuousHost(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 40.dp,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp,
-        ),
+        // 2.1.10：阅读视口固定内缩到 HUD 之间（文字不会滚到状态信息下方）
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 36.dp,
+                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp,
+            ),
+        contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(settings.paragraphSpacingDp.dp),
     ) {
         items(items, key = { it.lazyKey() }, contentType = { it.contentType() }) { item ->

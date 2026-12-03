@@ -53,7 +53,7 @@ fun ReaderBlock(
     when (block) {
         is ContentBlock.Paragraph -> Text(
             text = block.text,
-            style = readerBodyStyle(settings, readerTextColor(theme)),
+            style = readerBodyStyle(settings, Color(theme.textPrimary)),
             modifier = modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick),
@@ -98,7 +98,7 @@ fun ReaderPageContent(
             } else {
                 Text(
                     text = item.text.orEmpty(),
-                    style = readerBodyStyle(settings, readerTextColor(theme)),
+                    style = readerBodyStyle(settings, Color(theme.textPrimary)),
                 )
             }
         }
@@ -157,18 +157,14 @@ private fun blockCharCount(block: ContentBlock): Int = when (block) {
     is ContentBlock.Image -> 1
 }
 
-/** 2.1.11：浅色主题正文纯黑；深色主题保持主题前色 */
-internal fun readerTextColor(theme: ReaderTheme): Color =
-    if (theme.isDark) Color(theme.textPrimary) else Color.Black
-
 /** 正文样式：行高 = fontSize * multiplier，与引擎测量口径一致（02 §9 / R5 风险缓解）。
-     *  2.1.11：内置微软雅黑 Bold 字体包，正文恒定粗体（用户指定）。 */
+     *  2.1.11：正文保持原样（系统字体/跟随设置粗体）；雅黑粗体仅用于阅读 HUD 标识。 */
     @Composable
     internal fun readerBodyStyle(settings: ReaderSettings, color: Color): TextStyle = TextStyle(
         fontSize = settings.fontSizeSp.sp,
         lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
-        fontFamily = FontFamily(Font(R.font.msyh_bold, weight = FontWeight.Bold)),
-        fontWeight = FontWeight.Bold,
+        fontFamily = composeFontFamily(settings.fontFamily),
+        fontWeight = if (settings.boldText) FontWeight.Bold else FontWeight.Normal,
         color = color,
     )
 

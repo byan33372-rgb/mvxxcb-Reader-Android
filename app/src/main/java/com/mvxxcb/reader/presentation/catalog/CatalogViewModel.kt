@@ -119,17 +119,52 @@ class CatalogViewModel(
     /** ReadingService.refreshCatalog（完成后如 requiresReview 展示确认） */
     fun refreshCatalog() {
         viewModelScope.launch {
+            // 2.1.11：刷新使用导入时记录的原始网址（catalogUrl 优先，其次 sourceUrl）；无则明确提示
+            val book = runCatching { bookRepository.getBook(bookId) }.getOrNull()
+            val targetUrl = book?.catalogUrl?.takeIf { it.isNotBlank() }
+                ?: book?.sourceUrl?.takeIf { it.isNotBlank() }
+            InteractionJournal.record(
+                "CAT",
+                "refresh start book=$bookId url=${targetUrl?.substringBefore('?') ?: "none"}",
+            )
+            if (targetUrl == null) {
+                _uiState.update { it.copy(refreshMessage = "本书缺少导入网址，无法刷新目录（请重新导入）") }
+                return@launch
+            }
             _uiState.update { it.copy(isRefreshing = true, error = null) }
             val result = readingService.refreshCatalog(bookId)
             result.onSuccess { report: CatalogMergeReport ->
+                InteractionJournal.record(
+                    "CAT",
+                    "refresh ok added=${report.added} updatedUrl=${report.updatedUrl} missing=${report.markedMissing} review=${report.requiresReview}",
+                )
                 _uiState.update {
-                    it.copy(isRefreshing = false, requiresReview = report.requiresReview)
-                }
-                if (!report.requiresReview && report.detectedReversal) {
-                    // 检测到倒序目录已自动纠正：章节流会刷新，无需额外处理
+                    it.copy(
+                        isRefreshing = false,
+                        requiresReview = report.requiresReview,
+                        refreshMessage = if (report.added > 0) {
+                            "目录已更新：新增 ${report.added} 章"
+                        } else {
+                            "目录已是最新（无新增章节）"
+                        },
+                    )
                 }
             }.onFailure { error ->
-                _uiState.update { it.copy(isRefreshing = false, error = error) }
+                val reason = when (error) {
+                    is ReaderError.Network -> "网络失败"
+                    is ReaderError.Parse -> "解析失败"
+                    is ReaderError.Security -> "站点校验拦截"
+                    is ReaderError.State -> "状态校验失败"
+                    else -> "未知错误"
+                }
+                InteractionJournal.record("CAT", "refresh failed reason=$reason detail=${error}")
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        error = error,
+                        refreshMessage = "目录更新失败：$reason（请检查网络后重试）",
+                    )
+                }
             }
         }
     }

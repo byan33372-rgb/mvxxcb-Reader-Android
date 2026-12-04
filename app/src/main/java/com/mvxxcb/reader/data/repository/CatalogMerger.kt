@@ -72,15 +72,12 @@ class CatalogMerger(
                 val normalized = SourceUrlNormalizer.normalize(ref.url) ?: ref.url
                 ref.copy(url = normalized)
             }
-            .distinctBy { it.url } // 站点重复章节链接：保留首个（防同 URL 双写）
-        val reordered = reorderRefsByChapterNumber(ordered)
-        if (reordered !== ordered) {
-            logger.w(
-                "CatalogMerger",
-                "目录顺序按章节编号重排（检测到置顶/非单调块）${ordered.size} 章",
-            )
-        }
-        return reordered.also { newRefs ->
+            // 2.2.2：严格遵从原站目录顺序，不做任何重排。
+            // 站点页面常把「最新章节」小模块放在目录列表之前（同一章节出现两次）：
+            // 去重时保留【后出现】的那一条（正文列表中的正式位置），丢弃页首置顶块，
+            // 从而目录顺序与站点目录列表一致（而不是新章跑到最上面）。
+            .let { refs -> dedupeKeepLastByUrl(refs) }
+        return ordered.also { newRefs ->
             if (newRefs.size != catalog.chapters.size) {
                 logger.w("CatalogMerger", "新目录含重复 URL，去重 ${catalog.chapters.size}→${newRefs.size}")
             }
@@ -325,21 +322,9 @@ class CatalogMerger(
 }
 
 /**
- * 2.1.12：站点目录页常把「最新章节」置顶（新→旧），其后才是正序全表；
- * 直接按页序合并会把新章塞到索引 0 并打乱全书索引（现场事故：第 1038 章落到索引 2）。
- * 当 >=80% 标题可解析出「第N章」时，按编号升序稳定重排；未编号者保持相对顺序排末尾。
+ * 2.2.2：严格遵从原站目录顺序的去重。
+ * 站点常在目录列表前放「最新章节」小模块（章节 URL 重复出现）：保留【后出现】的那一条
+ * （正文列表中的正式位置），丢弃页首置顶块；无重复时顺序完全不变。
  */
-private val CHAPTER_NUMBER_REGEX = Regex("第\\s*(\\d+)\\s*章")
-
-internal fun reorderRefsByChapterNumber(refs: List<ChapterRef>): List<ChapterRef> {
-    if (refs.size < 2) return refs
-    val numbered = refs.map { ref ->
-        ref to CHAPTER_NUMBER_REGEX.find(ref.title)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    }
-    val parsedCount = numbered.count { it.second != null }
-    if (parsedCount.toDouble() / refs.size < 0.8) return refs
-    val sorted = numbered
-        .sortedWith(compareBy({ it.second ?: Int.MAX_VALUE }, { it.first.order }))
-        .map { it.first }
-    return if (sorted == refs) refs else sorted
-}
+internal fun dedupeKeepLastByUrl(refs: List<ChapterRef>): List<ChapterRef> =
+    refs.reversed().distinctBy { it.url }.reversed()

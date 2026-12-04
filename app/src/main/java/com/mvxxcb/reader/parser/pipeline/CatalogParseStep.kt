@@ -32,6 +32,10 @@ import kotlinx.coroutines.ensureActive
  */
 internal class CatalogParseStep(private val ctx: ParseContext) {
 
+    private companion object {
+        const val TAG = "CatalogParseStep"
+    }
+
     suspend fun parse(request: ParseRequest): ParseOutcome<ParsedCatalog> {
         val options = request.options
         ctx.validateOptions(options)?.let { return ParseOutcome.Failure(it, emptyList()) }
@@ -162,7 +166,9 @@ internal class CatalogParseStep(private val ctx: ParseContext) {
                 ?: runCatching { ctx.generic.detectNextPageLink(page.document, page.url) }.getOrNull()
         }
 
-        val chapters = strategy.finish()
+        // 2.2.3：站点页首的「最新章节」条（如 第1040/1039/1038 章）只在顶部出现、
+        // 不带进正文分页列表 → 会被解析到最前。按站点语序把它挪回列表末尾；其余顺序原样保留。
+        val chapters = relocateLeadingLatestBlock(strategy.finish())
         if (chapters.isEmpty()) {
             return ParseOutcome.Failure(
                 ReaderError.Parse(ParseFailure.CATALOG_EMPTY, debugDetail = stopReason ?: "未提取到任何章节"),
@@ -171,6 +177,15 @@ internal class CatalogParseStep(private val ctx: ParseContext) {
         }
         if (strategy.duplicateSkipped > 0) {
             warnings += "跳过重复章节链接 ${strategy.duplicateSkipped} 个"
+        }
+        // 2.2.3 诊断：解析出的首尾顺序（排查「最后几章被读到最前」）
+        runCatching {
+            ctx.logger.d(
+                TAG,
+                "目录顺序诊断 pages=$pagesFetched size=${chapters.size} " +
+                    "head=${chapters.take(5).joinToString(" | ") { it.title }} " +
+                    "tail=${chapters.takeLast(5).joinToString(" | ") { it.title }}",
+            )
         }
 
         // 倒序检测：页内相邻编号递减占比 或 跨页编号倒退（防倒序 = 检测标记）
@@ -211,3 +226,67 @@ internal class CatalogParseStep(private val ctx: ParseContext) {
         return UrlNormalizer.resolveAbsolute(page.url, v)
     }
 }
+
+/**
+ * 2.2.3：站点「最新章节」置顶条归位。
+ *
+ * 站点目录页结构常见：页首一小条最新章节（倒序，如 第1040→1038），其后才是正文目录
+ * （正序，止于第1037）。正文列表往往还没把最新几章纳入分页，因此那条新章只在页首出现。
+ * 本函数检测「开头一段严格递减、且其最小章号大于余下列表最大章号」的置顶条，
+ * 把它**整体移到列表末尾并按站点正序排列**；其余条目顺序完全不动（严格遵从原站）。
+ */
+internal fun relocateLeadingLatestBlock(chapters: List<ChapterRef>): List<ChapterRef> {
+    if (chapters.size < 4) return chapters
+    val numbers = chapters.map { ref ->
+        CHAPTER_NUMBER_FIND.find(ref.title)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+    val parsedCount = numbers.count { it != null }
+    if (parsedCount.toDouble() / chapters.size < 0.8) return chapters
+
+    // 逐个尝试前缀长度 k（1..30）：前缀严格递减 且 前缀最小章号 > 余下最大章号 → 置顶条
+    var chosenK = -1
+    val maxK = minOf(30, chapters.size - 3)
+    for (k in 1..maxK) {
+        val prefix = numbers.subList(0, k)
+        if (prefix.any { it == null }) break
+        var strictlyDescending = true
+        for (i in 1 until k) {
+            if (prefix[i]!! >= prefix[i - 1]!!) {
+                strictlyDescending = false
+                break
+            }
+        }
+        if (!strictlyDescending) break
+
+        val restNums = numbers.subList(k, numbers.size)
+        if (restNums.count { it != null }.toDouble() / restNums.size < 0.8) break
+        // 余下必须是站点正文列表（正序）：整页倒序目录不属于「置顶条」，不处理
+        val restValues = restNums.filterNotNull()
+        if (restValues.size >= 2) {
+            var ascents = 0
+            for (i in 1 until restValues.size) {
+                if (restValues[i] > restValues[i - 1]) ascents++
+            }
+            if (ascents.toDouble() / (restValues.size - 1) < 0.9) break
+        } else {
+            break
+        }
+        val runMin = prefix.filterNotNull().minOrNull() ?: break
+        val restMax = restNums.filterNotNull().maxOrNull() ?: break
+        if (runMin > restMax) {
+            chosenK = k // 记录更完整的前缀（例如 3 章置顶条）
+        } else {
+            break
+        }
+    }
+    if (chosenK <= 0) return chapters
+
+    val block = chapters.take(chosenK)
+    val rest = chapters.subList(chosenK, chapters.size)
+    val relocated = block.sortedBy { ref ->
+        CHAPTER_NUMBER_FIND.find(ref.title)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
+    }
+    return rest + relocated
+}
+
+private val CHAPTER_NUMBER_FIND = Regex("第\\s*(\\d+)\\s*章")

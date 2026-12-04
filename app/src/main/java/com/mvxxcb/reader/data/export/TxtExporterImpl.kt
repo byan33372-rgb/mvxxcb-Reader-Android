@@ -119,6 +119,7 @@ class TxtExporterImpl(
             writeLine("来源：${book.sourceUrl}")
             writeLine("采集时间：$timeText")
             writeLine("章节数量：${metas.size}")
+            auditCatalogOrder(metas)?.let { warning -> writeLine(warning) }
             writeBlank()
 
             for (meta in metas) {
@@ -250,4 +251,18 @@ internal object TxtFilePaths {
         val safe = sanitizeFileName(bookTitle).ifEmpty { "book-$bookId" }
         return File(File(filesDir, "txt").resolve(bookId.toString()), "$safe.txt")
     }
+}
+
+/** 2.2.4 采集审核：TXT 导出前的目录顺序体检（异常写入文件头警示） */
+private fun auditCatalogOrder(metas: List<ChapterMeta>): String? {
+    val numbers = metas.mapNotNull { meta ->
+        Regex("第\\s*(\\d+)\\s*章").find(meta.title)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+    if (numbers.size < maxOf(10, metas.size / 2)) return null
+    val descents = (1 until numbers.size).count { numbers[it] < numbers[it - 1] }
+    val pct = descents * 100 / (numbers.size - 1)
+    if (pct <= 10) return null
+    // 整本倒序（站点倒序体例）：首章号最大且几乎全递减，属正常
+    if (pct >= 90 && numbers.first() > numbers.last()) return null
+    return "【数据校验】检测到章节顺序异常（$pct% 章号倒退），建议先在目录刷新后重新采集"
 }

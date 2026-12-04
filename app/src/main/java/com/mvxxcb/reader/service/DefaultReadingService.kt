@@ -105,15 +105,41 @@ class DefaultReadingService(
             }
             is com.mvxxcb.reader.parser.core.ParseOutcome.Success -> {
                 logger.i(TAG, "refreshCatalog 解析成功 bookId=$bookId chapters=${outcome.data.chapters.size}")
+                // 2.2.4 采集审核：目录顺序/置顶块/截断等异常 → 强制人工确认，绝不静默入库
+                val auditIssues = com.mvxxcb.reader.parser.util.CatalogAudit.auditOrder(outcome.data)
+                if (auditIssues.isNotEmpty()) {
+                    logger.w(TAG, "refreshCatalog 审核发现问题 bookId=$bookId ${auditIssues.joinToString("；")}")
+                    com.mvxxcb.reader.core.InteractionJournal.record(
+                        "AUDIT",
+                        "refresh book=$bookId issues=${auditIssues.joinToString("；")}",
+                    )
+                }
                 val merged = chapterRepository.replaceCatalog(bookId, outcome.data)
                 when (merged) {
-                    is AppResult.Success -> logger.i(
-                        TAG,
-                        "refreshCatalog 合并完成 bookId=$bookId added=${merged.value.added} unchanged=${merged.value.unchanged} updatedUrl=${merged.value.updatedUrl} missing=${merged.value.markedMissing} ratio=${merged.value.matchedRatio}",
-                    )
-                    is AppResult.Failure -> logger.w(TAG, "refreshCatalog 合并失败 bookId=$bookId error=${merged.error}")
+                    is AppResult.Success -> {
+                        logger.i(
+                            TAG,
+                            "refreshCatalog 合并完成 bookId=$bookId added=${merged.value.added} unchanged=${merged.value.unchanged} updatedUrl=${merged.value.updatedUrl} missing=${merged.value.markedMissing} ratio=${merged.value.matchedRatio}",
+                        )
+                        val countMismatch = merged.value.added + merged.value.unchanged + merged.value.updatedUrl != outcome.data.chapters.size
+                        if (countMismatch) {
+                            logger.w(
+                                TAG,
+                                "refreshCatalog 审核：合并计数不一致 bookId=$bookId parsed=${outcome.data.chapters.size} added=${merged.value.added} unchanged=${merged.value.unchanged}",
+                            )
+                        }
+                        if (auditIssues.isNotEmpty() || countMismatch) {
+                            // 已入库但需要用户核对：强制 requiresReview（目录页弹确认条）
+                            AppResult.Success(merged.value.copy(requiresReview = true))
+                        } else {
+                            merged
+                        }
+                    }
+                    is AppResult.Failure -> {
+                        logger.w(TAG, "refreshCatalog 合并失败 bookId=$bookId error=${merged.error}")
+                        merged
+                    }
                 }
-                merged
             }
         }
     }

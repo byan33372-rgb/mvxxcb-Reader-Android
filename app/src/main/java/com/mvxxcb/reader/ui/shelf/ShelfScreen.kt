@@ -109,44 +109,9 @@ fun ShelfScreen(
 
     // WP-INS（07 §6.2）：AdaptiveScaffold 接入——safeDrawing 安全区统一由 WindowAdaptiveLayout 消费；
     // 列表 contentPadding = scaffoldPadding + 列表间距（禁写死顶高、禁重复 insets）
+    // 2.2.1（Apple）：取消空 TopAppBar（此前留下 64dp 死区）；大标题与排序按钮合并为列表首行
     WindowAdaptiveLayout(
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-                actions = {
-                    IconButton(onClick = { sortExpanded = true }) {
-                        Icon(Icons.Filled.SortByAlpha, contentDescription = "排序")
-                    }
-                    DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                        ShelfSortOption.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (option == sortOption) {
-                                            Icon(
-                                                Icons.Filled.ArrowUpward,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Spacer(Modifier.width(MaterialTheme.spacing.xs))
-                                        }
-                                        Text(option.label)
-                                    }
-                                },
-                                onClick = {
-                                    sortOption = option
-                                    sortExpanded = false
-                                },
-                            )
-                        }
-                    }
-                },
-            )
-        },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
             when {
@@ -189,15 +154,51 @@ fun ShelfScreen(
                         // 五分组过滤 chips（sticky：随内容滚动但常驻可见）
                         stickyHeader(key = "group-chips") {
                             Column {
-                                // 2.2：Large Title（Apple 大标题，随列表滚动）
-                                Text(
-                                    text = "书架",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    modifier = Modifier.padding(
-                                        top = MaterialTheme.spacing.sm,
-                                        bottom = MaterialTheme.spacing.md,
-                                    ),
-                                )
+                                // 2.2.1（Apple）：Large Title 与排序入口同一行，去掉空白工具栏
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = MaterialTheme.spacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "书架",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Box {
+                                        IconButton(onClick = { sortExpanded = true }) {
+                                            Icon(Icons.Filled.SortByAlpha, contentDescription = "排序")
+                                        }
+                                        DropdownMenu(
+                                            expanded = sortExpanded,
+                                            onDismissRequest = { sortExpanded = false },
+                                        ) {
+                                            ShelfSortOption.entries.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            if (option == sortOption) {
+                                                                Icon(
+                                                                    Icons.Filled.ArrowUpward,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(16.dp),
+                                                                )
+                                                                Spacer(Modifier.width(MaterialTheme.spacing.xs))
+                                                            }
+                                                            Text(option.label)
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        sortOption = option
+                                                        sortExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(MaterialTheme.spacing.sm))
                                 GroupFilterRow(
                                     selected = selectedGroup,
                                     onSelect = { selectedGroup = it },

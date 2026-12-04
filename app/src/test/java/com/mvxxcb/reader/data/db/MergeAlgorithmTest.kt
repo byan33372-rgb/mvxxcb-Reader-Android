@@ -406,4 +406,33 @@ class MergeAlgorithmTest {
         assertEquals(fp1, fp4)
         assertEquals(32, fp1.length)
     }
+
+    // ———— 2.2.5：旧库乱序（置顶新章在 index 0-2）+ 正确目录 → 合并必须按目录顺序重排索引 ————
+
+    @Test
+    fun `旧库乱序_合并后按目录顺序重排`() = runBlocking {
+        val bookId = insertBook()
+        // 建 40 章：第1..40章
+        chapterRepo.replaceCatalog(
+            bookId,
+            TestSupport.catalogOf((1..40).map { n -> TestSupport.chapterRef(n - 1, "第${n}章 X", "https://www.example.com/book/1/c$n") }),
+        )
+        // 手动打乱：把最后 3 章挪到最前（模拟置顶条事故）
+        val dao = db.chapterDao()
+        val rows = dao.getAllForBook(bookId).sortedBy { it.chapterIndex }
+        val tail3 = rows.takeLast(3)
+        val head = rows.dropLast(3)
+        // 先平移避开唯一约束
+        head.forEachIndexed { i, r -> dao.setChapterIndex(r.id, i + 10_000) }
+        tail3.forEachIndexed { i, r -> dao.setChapterIndex(r.id, i) }
+        head.forEachIndexed { i, r -> dao.setChapterIndex(r.id, i + 3) }
+        // 合并正确目录（第1..40章，URL 全命中）
+        val report = (chapterRepo.replaceCatalog(
+            bookId,
+            TestSupport.catalogOf((1..40).map { n -> TestSupport.chapterRef(n - 1, "第${n}章 X", "https://www.example.com/book/1/c$n") }),
+        ) as com.mvxxcb.reader.common.result.AppResult.Success).value
+        val ordered = dao.getAllForBook(bookId).sortedBy { it.chapterIndex }.map { it.title }
+        org.junit.Assert.assertEquals((1..40).map { "第${it}章 X" }, ordered)
+        org.junit.Assert.assertEquals(40, report.unchanged)
+    }
 }

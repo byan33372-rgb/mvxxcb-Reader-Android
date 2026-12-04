@@ -168,7 +168,9 @@ internal class CatalogParseStep(private val ctx: ParseContext) {
 
         // 2.2.3：站点页首的「最新章节」条（如 第1040/1039/1038 章）只在顶部出现、
         // 不带进正文分页列表 → 会被解析到最前。按站点语序把它挪回列表末尾；其余顺序原样保留。
+        // 2.2.5：归位后必须重排 order 序号（合并按 order 排序；沿用旧 DOM 序号会把置顶块排回最前）。
         val chapters = relocateLeadingLatestBlock(strategy.finish())
+            .mapIndexed { index, ref -> ref.copy(order = index) }
         if (chapters.isEmpty()) {
             return ParseOutcome.Failure(
                 ReaderError.Parse(ParseFailure.CATALOG_EMPTY, debugDetail = stopReason ?: "未提取到任何章节"),

@@ -118,6 +118,12 @@ class CatalogMerger(
         val oldPositionSeq = newRefs.mapNotNull { oldPositionByUrl[it.url] }
         val detectedReversal = detectReversal(oldPositionSeq, parserSaysReversed)
         val ordered = if (detectedReversal) newRefs.asReversed() else newRefs
+        logger.d(
+            "CatalogMerger",
+            "合并诊断 reversal=$detectedReversal parserSays=$parserSaysReversed " +
+                "newHead=${newRefs.take(3).joinToString("|") { it.title.take(8) }} " +
+                "seqHead=${oldPositionSeq.take(3)} seqTail=${oldPositionSeq.takeLast(3)} seqSize=${oldPositionSeq.size}",
+        )
 
         // —— 第 2 步：mapA = url→旧章；mapB = fingerprint→[旧章…] ——
         val mapA = HashMap<String, ChapterEntity>(old.size * 2)

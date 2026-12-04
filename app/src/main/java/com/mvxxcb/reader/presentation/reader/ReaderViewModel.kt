@@ -1344,7 +1344,11 @@ class ReaderViewModel(
     private fun buildReadyItems(entry: ChapterWindowEntry, content: ReaderContent): List<ReaderItem> =
         buildList {
             add(buildDividerItem(entry))
+            // 2.1.12：站点正文首行常复述章节标题（第N章 …），跳过以免与分隔符标题重复
+            val echoedTitleSkipped = (content.blocks.firstOrNull() as? ContentBlock.Paragraph)
+                ?.let { isEchoedChapterTitle(it.text, entry.title) } == true
             content.blocks.forEachIndexed { blockIndex, block ->
+                if (echoedTitleSkipped && blockIndex == 0) return@forEachIndexed
                 when (block) {
                     is ContentBlock.Paragraph -> add(
                         ReaderItem.Paragraph(entry.chapterIndex, blockIndex, block.text),
@@ -1359,6 +1363,14 @@ class ReaderViewModel(
                 add(ReaderItem.BookEnd)
             }
         }
+
+    /** 2.1.12：正文首段是否为章节标题的复述（同「第N章」编号前缀） */
+    private fun isEchoedChapterTitle(paragraph: String, title: String): Boolean {
+        val titleMatch = CHAPTER_NUMBER_HEAD_REGEX.find(title) ?: return false
+        val paragraphMatch = CHAPTER_NUMBER_HEAD_REGEX.find(paragraph.trimStart()) ?: return false
+        return paragraphMatch.range.first == 0 &&
+            paragraphMatch.groupValues[1] == titleMatch.groupValues[1]
+    }
 
     // ———— 字符偏移口径（与 TextPagerImpl/ReaderContentRender 一致：段落=文本长度，图片=1） ————
 
@@ -1409,6 +1421,9 @@ class ReaderViewModel(
     }
 
     companion object {
+        /** 2.1.12：章节编号前缀（用于识别正文首行复述的标题） */
+        private val CHAPTER_NUMBER_HEAD_REGEX = Regex("第\\s*(\\d+)\\s*章")
+
         private const val PROGRESS_SAVE_DEBOUNCE_MS = 500L
         private const val SAVE_RETRY_DELAY_MS = 200L
         private const val PREFETCH_SCROLL_THRESHOLD = 0.8

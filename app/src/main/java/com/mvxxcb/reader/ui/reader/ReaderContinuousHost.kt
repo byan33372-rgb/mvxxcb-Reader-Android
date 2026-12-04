@@ -110,10 +110,29 @@ fun ReaderContinuousHost(
         val target = restoreTarget ?: return@LaunchedEffect
         // 先取目标 key（用同一份当前列表原子求解，避免索引在列表替换后失效）
         val key = snapshotFlow {
-            val idx = currentItems.indexOfFirst {
+            // 2.1.12：优先精确块；该块被跳过（正文重复标题去重）时落同章其后的最近内容块
+            val exact = currentItems.indexOfFirst {
                 it is ReaderItem.Paragraph &&
                     it.chapterIndex == target.chapterIndex &&
                     it.blockIndex == target.blockIndex
+            }
+            val idx = if (exact >= 0) {
+                exact
+            } else {
+                // 联合类型无智能转换：用 when 取章号与块号比较
+                currentItems.indexOfFirst {
+                    val sameChapter = when (it) {
+                        is ReaderItem.Paragraph -> it.chapterIndex == target.chapterIndex
+                        is ReaderItem.Image -> it.chapterIndex == target.chapterIndex
+                        else -> false
+                    }
+                    val blockAfter = when (it) {
+                        is ReaderItem.Paragraph -> it.blockIndex
+                        is ReaderItem.Image -> it.blockIndex
+                        else -> -1
+                    }
+                    sameChapter && blockAfter > target.blockIndex
+                }
             }
             currentItems.getOrNull(idx)?.lazyKey()
         }.first { it != null }

@@ -94,7 +94,7 @@ fun CatalogScreen(
         val msg = state.refreshMessage ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
             message = msg,
-            actionLabel = if (msg.contains("新增")) "采集新章" else null,
+            actionLabel = if (Regex("新增\\s*\\d+\\s*章").containsMatchIn(msg)) "采集新章" else null,
         )
         if (result == SnackbarResult.ActionPerformed) viewModel.downloadNewChapters()
         viewModel.consumeRefreshMessage()

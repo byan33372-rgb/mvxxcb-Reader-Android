@@ -63,24 +63,31 @@ class CatalogMerger(
         }
     }
 
-    // ———— 第 0 步：新目录预处理（按 order 排序 + 防御性规范化 URL + 去重） ————
+    // ———— 第 0 步：新目录预处理（按 order 排序 + 防御性规范化 URL + 去重 + 编号重排） ————
 
     private fun prepareNewChapters(catalog: ParsedCatalog, old: List<ChapterEntity>): List<ChapterRef> {
-        return catalog.chapters
+        val ordered = catalog.chapters
             .sortedBy { it.order }
             .mapNotNull { ref ->
                 val normalized = SourceUrlNormalizer.normalize(ref.url) ?: ref.url
                 ref.copy(url = normalized)
             }
             .distinctBy { it.url } // 站点重复章节链接：保留首个（防同 URL 双写）
-            .also { newRefs ->
-                if (newRefs.size != catalog.chapters.size) {
-                    logger.w("CatalogMerger", "新目录含重复 URL，去重 ${catalog.chapters.size}→${newRefs.size}")
-                }
-                if (old.isEmpty()) {
-                    logger.d("CatalogMerger", "首建目录 ${newRefs.size} 章 bookUrl=${catalog.sourceUrl}")
-                }
+        val reordered = reorderRefsByChapterNumber(ordered)
+        if (reordered !== ordered) {
+            logger.w(
+                "CatalogMerger",
+                "目录顺序按章节编号重排（检测到置顶/非单调块）${ordered.size} 章",
+            )
+        }
+        return reordered.also { newRefs ->
+            if (newRefs.size != catalog.chapters.size) {
+                logger.w("CatalogMerger", "新目录含重复 URL，去重 ${catalog.chapters.size}→${newRefs.size}")
             }
+            if (old.isEmpty()) {
+                logger.d("CatalogMerger", "首建目录 ${newRefs.size} 章 bookUrl=${catalog.sourceUrl}")
+            }
+        }
     }
 
     // ———— 纯规划（无副作用，可单测） ————
@@ -315,4 +322,24 @@ class CatalogMerger(
             updatedAt = nowMillis,
         )
     }
+}
+
+/**
+ * 2.1.12：站点目录页常把「最新章节」置顶（新→旧），其后才是正序全表；
+ * 直接按页序合并会把新章塞到索引 0 并打乱全书索引（现场事故：第 1038 章落到索引 2）。
+ * 当 >=80% 标题可解析出「第N章」时，按编号升序稳定重排；未编号者保持相对顺序排末尾。
+ */
+private val CHAPTER_NUMBER_REGEX = Regex("第\\s*(\\d+)\\s*章")
+
+internal fun reorderRefsByChapterNumber(refs: List<ChapterRef>): List<ChapterRef> {
+    if (refs.size < 2) return refs
+    val numbered = refs.map { ref ->
+        ref to CHAPTER_NUMBER_REGEX.find(ref.title)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+    val parsedCount = numbered.count { it.second != null }
+    if (parsedCount.toDouble() / refs.size < 0.8) return refs
+    val sorted = numbered
+        .sortedWith(compareBy({ it.second ?: Int.MAX_VALUE }, { it.first.order }))
+        .map { it.first }
+    return if (sorted == refs) refs else sorted
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -179,22 +180,41 @@ fun CatalogScreen(
                 .padding(padding)
                 .imePadding(),
         ) {
-            // 搜索框（2.1 视觉：medium 圆角与全 App 文本框统一）
+            // 搜索框（2.2 Apple 风格：iOS Search Bar —— 灰底填充、10dp 圆角、无描边）
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::onSearchChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.xs),
-                placeholder = { Text("搜索章节标题") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = {
+                    Text(
+                        "搜索章节标题",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(MaterialTheme.spacing.iconSm),
+                    )
+                },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
                         TextButton(onClick = { viewModel.clearSearch() }) { Text("清除") }
                     }
                 },
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(10.dp),
                 singleLine = true,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
             )
 
             // requiresReview 人工确认（契约 02 §8.5：matchedRatio < 0.6）

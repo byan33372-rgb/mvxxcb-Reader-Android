@@ -8,6 +8,8 @@ package com.mvxxcb.reader.ui.shelf
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,10 +55,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -107,7 +113,10 @@ fun ShelfScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("书架") },
+                title = { },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 actions = {
                     IconButton(onClick = { sortExpanded = true }) {
                         Icon(Icons.Filled.SortByAlpha, contentDescription = "排序")
@@ -179,11 +188,22 @@ fun ShelfScreen(
                     ) {
                         // 五分组过滤 chips（sticky：随内容滚动但常驻可见）
                         stickyHeader(key = "group-chips") {
-                            GroupFilterRow(
-                                selected = selectedGroup,
-                                onSelect = { selectedGroup = it },
-                                modifier = Modifier.padding(vertical = MaterialTheme.spacing.xs),
-                            )
+                            Column {
+                                // 2.2：Large Title（Apple 大标题，随列表滚动）
+                                Text(
+                                    text = "书架",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier = Modifier.padding(
+                                        top = MaterialTheme.spacing.sm,
+                                        bottom = MaterialTheme.spacing.md,
+                                    ),
+                                )
+                                GroupFilterRow(
+                                    selected = selectedGroup,
+                                    onSelect = { selectedGroup = it },
+                                    modifier = Modifier.padding(bottom = MaterialTheme.spacing.sm),
+                                )
+                            }
                         }
                         if (filtered.isEmpty()) {
                             item(key = "group-empty") {
@@ -249,20 +269,45 @@ private fun GroupFilterRow(
     onSelect: (ShelfGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 2.2（Apple 风格）：iOS 分段控件 —— 灰底槽 + 选中白色滑块，替代 M3 FilterChip
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // 2.1 视觉：sticky chips 垫页面底色，滚动书籍卡片从其下方穿越时文字仍可读
             .background(MaterialTheme.colorScheme.background)
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
     ) {
-        ShelfGroup.entries.forEach { group ->
-            FilterChip(
-                selected = selected == group,
-                onClick = { onSelect(group) },
-                label = { Text(group.label) },
-            )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(2.dp),
+        ) {
+            ShelfGroup.entries.forEach { group ->
+                val isSelected = selected == group
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        )
+                        .clickable { onSelect(group) }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = group.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -287,6 +332,9 @@ private fun ShelfBookCard(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
             // WP-PERF：封面按容器物理像素解码（64dp 宽 × 0.72 高），不再按原图全尺寸解码；

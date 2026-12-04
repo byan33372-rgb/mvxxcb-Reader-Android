@@ -2,7 +2,7 @@ package com.mvxxcb.reader.ui.bookdetail
 
 // WP-L（07 §6.2 / B3）：书详情「下载整本小说」入口 + 任务态 + SAF 导出。
 // 采集任务流（observeTasks 按书取最近任务）+ 本地书登记流（observeForBook）驱动四态：
-// 空闲（无目录→引导更新目录）/ 进行中（K9 进度）/ 终态（导出 TXT(SAF) + 打开采集中心）。
+// 空闲（无目录→引导更新目录）/ 进行中（K9 进度）/ 终态（导出 TXT(SAF) + 采集中心）。
 // 操作全部真实接业务：downloadWholeBook / cancelCrawl / resumeCrawl / retryCrawlFailures /
 // exportBookTxt（K10）；「导出 TXT（SAF）」= CreateDocument(text/plain) → contentResolver
 // openOutputStream 复制受控 TXT（LocalBook.filePath）到用户选择位置（受控文件不动）。
@@ -132,7 +132,12 @@ fun BookDownloadSection(
         }
     }
 
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -269,15 +274,15 @@ private fun ActiveTaskView(
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
         // K9：WAITING/RUNNING→CANCELLED 合法；PAUSED→CANCELLED 非法，暂停态只提供「继续」
         if (task.state == CrawlState.RUNNING || task.state == CrawlState.WAITING) {
-            OutlinedButton(onClick = onCancel) { Text("取消下载") }
+            OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onCancel) { Text("取消下载") }
         }
         if (task.state == CrawlState.PAUSED) {
-            Button(onClick = onResume) { Text("继续下载") }
+            Button(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onResume) { Text("继续下载") }
         }
     }
 }
 
-/** COMPLETED / CANCELLED 终态：导出 TXT（SAF）+ 打开采集中心 + 再次下载 */
+/** COMPLETED / CANCELLED 终态：导出 TXT（SAF）+ 采集中心 + 再次下载 */
 @Composable
 private fun TerminalTaskView(
     task: CrawlTask,
@@ -299,13 +304,13 @@ private fun TerminalTaskView(
     )
     TxtStateRow(localBook)
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        OutlinedButton(onClick = onExport, enabled = !isExporting) { Text("导出 TXT") }
-        OutlinedButton(onClick = onRedownload) { Text("重新下载") }
-        TextButton(onClick = onOpenCrawlCenter) { Text("打开采集中心") }
+        OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onExport, enabled = !isExporting) { Text("导出 TXT") }
+        OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onRedownload) { Text("重新下载") }
+        TextButton(onClick = onOpenCrawlCenter) { Text("采集中心") }
     }
 }
 
-/** FAILED 终态：重试失败章（K10 FAILED→WAITING）+ 打开采集中心（Q3：不静默整本成功） */
+/** FAILED 终态：重试失败章（K10 FAILED→WAITING）+ 采集中心（Q3：不静默整本成功） */
 @Composable
 private fun FailedTaskView(
     task: CrawlTask,
@@ -321,13 +326,24 @@ private fun FailedTaskView(
         color = MaterialTheme.colorScheme.error,
     )
     TxtStateRow(localBook)
+    // 2.2（Apple 风格）：两行排布，避免窄屏把「采集中心」挤成折行
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        Button(onClick = onRetryFailures) { Text("重试失败章") }
+        Button(
+            onClick = onRetryFailures,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        ) { Text("重试失败章") }
         if (localBook != null) {
-            OutlinedButton(onClick = onExport, enabled = !isExporting) { Text("导出 TXT") }
+            OutlinedButton(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                onClick = onExport,
+                enabled = !isExporting,
+            ) { Text("导出 TXT") }
         }
-        TextButton(onClick = onOpenCrawlCenter) { Text("打开采集中心") }
     }
+    TextButton(
+        onClick = onOpenCrawlCenter,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+    ) { Text("打开采集中心") }
 }
 
 @Composable

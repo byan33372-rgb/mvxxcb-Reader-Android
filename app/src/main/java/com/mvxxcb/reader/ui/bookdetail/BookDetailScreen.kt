@@ -231,6 +231,7 @@ fun BookDetailScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                             Button(
                                 onClick = { viewModel.startReading() },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(
@@ -243,6 +244,7 @@ fun BookDetailScreen(
                             }
                             OutlinedButton(
                                 onClick = { viewModel.openCatalog() },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                                 enabled = book.totalChapters > 0,
                                 modifier = Modifier.weight(1f),
                             ) { Text("查看目录") }
@@ -258,7 +260,12 @@ fun BookDetailScreen(
                             onOpenCrawlCenter = { onOpenCrawlCenter?.invoke() },
                         )
 
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        ) {
                             Column(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
                                 Text("简介", style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(MaterialTheme.spacing.xs))

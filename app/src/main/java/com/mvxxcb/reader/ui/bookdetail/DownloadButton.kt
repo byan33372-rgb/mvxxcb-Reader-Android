@@ -132,19 +132,14 @@ fun BookDownloadSection(
         }
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+    // Editorial：下载区为"栏目"，细线分隔、无卡片
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = MaterialTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(MaterialTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
-        ) {
-            Text("整本下载", style = MaterialTheme.typography.titleMedium)
+        com.mvxxcb.reader.ui.components.EyebrowLabel("整本下载")
 
             val task = latestTask
             when {
@@ -220,7 +215,6 @@ fun BookDownloadSection(
                 ErrorText(error = actionError!!)
                 TextButton(onClick = { actionError = null }) { Text("知道了") }
             }
-        }
     }
 
     if (confirmDownload) {

@@ -1,147 +1,146 @@
 package com.mvxxcb.reader.ui.theme
 
-// WP-U（04 §4）：M3 Token 体系 —— 颜色。明暗两套 ColorScheme。
-// 2.2（Apple 风格重构）：整站换用 Apple 系统色语义（System Blue / Labels / Grouped Background /
-// Separators），去掉此前的「墨青·紫灰」调；一个颜色只表达一件事：
-//   primary = 唯一强调色（操作/链接）；label 三级灰阶承载层次；error/warning/success 仅表状态。
-// 对比度基线：正文 onSurface/onBackground ≥ 4.5:1，辅助 onSurfaceVariant ≥ 4.5:1，
-//   强调蓝上的白字 ≥ 3:1（按钮 17sp semibold 按大字处理），error 文字 ≥ 4.5:1。
+// Editorial Literary Archive —— 颜色令牌（2.3 / 全面视觉重构）
+//
+// 视觉语言：现代文学杂志 × 私人藏书室 × 纸张质感 × 东方留白。
+// 色板：纸白 / 旧纸 / 墨黑 / 苔绿 / 赭棕。
+// 浅色 = 温纸底 + 墨字 + 赭棕强调；深色 = 深墨底 + 低亮度辅助色（非简单反转）。
+// 对比度：正文 onBackground ≥ 4.5:1；辅助 ≥ 4.5:1（小字）；强调色仅用于大字号/色块/分隔装饰。
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// —— Apple System 色板（浅色） ——
-val SystemBlueLight = Color(0xFF007AFF)     // tint / 操作
-val SystemBlueDark = Color(0xFF0A84FF)      // tint（暗色）
-val LabelLight = Color(0xFF1C1C1E)          // label（近黑，非纯黑以留层级）
-val LabelSecondaryLight = Color(0xFF6E6E73) // secondary label（白底 5.4:1）
-val LabelTertiaryLight = Color(0xFF8E8E93)  // tertiary label（仅辅助装饰/占位）
-val GroupedBackgroundLight = Color(0xFFF2F2F7)
-val CardLight = Color(0xFFFFFFFF)
-val FillLight = Color(0xFFE9E9EE)           // 输入框/分段控件底
-val SeparatorLight = Color(0xFFC6C6C8)
-val SeparatorOpaqueLight = Color(0xFFE5E5EA)
+// —— 原始色 ——
+val PaperWhite = Color(0xFFF4F0E7)   // 纸白
+val PaperHigh = Color(0xFFFBF8F1)    // 高光纸（浮起面）
+val OldPaper = Color(0xFFE6DFD1)     // 旧纸（内凹面/衬底）
+val InkBlack = Color(0xFF24241F)     // 墨黑
+val InkSecondary = Color(0xFF5C574B) // 次级墨（纸白底 6.2:1）
+val InkMuted = Color(0xFF6E675A)     // 三级墨（纸白底 4.9:1）
+val MossGreen = Color(0xFF78816A)    // 苔绿
+val MossInk = Color(0xFF5A6350)      // 苔绿文字安全色
+val OchreBrown = Color(0xFFA66F55)   // 赭棕（强调）
+val OchreDeep = Color(0xFF8A5A43)    // 赭棕文字安全色
+val Hairline = Color(0xFFD9D2C2)     // 细分隔线
+val HairlineStrong = Color(0xFFC9C2B2)
 
-// —— Apple System 色板（暗色） ——
-val LabelDark = Color(0xFFFFFFFF)
-val LabelSecondaryDark = Color(0xFFAEAEB2)  // 黑底 9.7:1 / 卡片底 6.9:1
-val LabelTertiaryDark = Color(0xFF8E8E93)
-val GroupedBackgroundDark = Color(0xFF000000)
-val CardDark = Color(0xFF1C1C1E)
-val FillDark = Color(0xFF2C2C2E)
-val SeparatorDark = Color(0xFF545458)
-val SeparatorOpaqueDark = Color(0xFF38383A)
+// 深墨（深色主题）
+val DeepInk = Color(0xFF1A1912)
+val DeepInkRaised = Color(0xFF22211A)
+val DeepInkInset = Color(0xFF2C2A22)
+val DimPaper = Color(0xFFE9E2D2)     // 深底上的"纸白"（不是纯白）
+val DimInkSecondary = Color(0xFFB7AE9C)
+val DimInkMuted = Color(0xFF9A9280)
+val DimMoss = Color(0xFF8F9A7C)
+val DimOchre = Color(0xFFC08F6C)
+val DarkHairline = Color(0xFF4A4638)
+val DarkHairlineSoft = Color(0xFF3A372E)
 
-// —— 历史色名保留（Theme.kt 引用）：值已重映射到 Apple 语义 ——
-val BluePrimary10 = Color(0xFF003A6B)
-val BluePrimary20 = Color(0xFF004C8C)
-val BluePrimary30 = Color(0xFF005FA9)
-val BluePrimary40 = SystemBlueLight
-val BluePrimary80 = Color(0xFF66B3FF)
-val BluePrimary90 = Color(0xFFE5F1FF)
+// —— 历史色名保留（Theme.kt 引用）：值映射到 Editorial 语义 ——
+val BluePrimary10 = Color(0xFF4A3128)
+val BluePrimary20 = Color(0xFF63402F)
+val BluePrimary30 = Color(0xFF73503B)
+val BluePrimary40 = OchreBrown
+val BluePrimary80 = DimOchre
+val BluePrimary90 = Color(0xFFF0DCCB)
 
-val BlueGrey30 = LabelSecondaryLight
-val BlueGrey80 = LabelSecondaryDark
-val BlueGrey90 = FillLight
+val BlueGrey30 = InkMuted
+val BlueGrey80 = DimInkSecondary
+val BlueGrey90 = OldPaper
 
-val TealSecondary40 = LabelSecondaryLight
-val TealSecondary80 = LabelSecondaryDark
-val TealSecondary90 = Color(0xFFE9E9EE)
+val TealSecondary40 = MossInk
+val TealSecondary80 = DimMoss
+val TealSecondary90 = Color(0xFFDFE3D6)
 
-val AmberTertiary40 = Color(0xFFC77700)     // 警告文字（白底 4.6:1）
-val AmberTertiary80 = Color(0xFFFFB340)
-val AmberTertiary90 = Color(0xFFFFF2D6)
+val AmberTertiary40 = Color(0xFF8C6D2F)
+val AmberTertiary80 = Color(0xFFC7A96B)
+val AmberTertiary90 = Color(0xFFEFE3C9)
 
-// —— 状态语义色（Apple green / red 的文本安全版本） ——
-val SuccessGreen10 = Color(0xFF0A3B1E)
-val SuccessGreen40 = Color(0xFF1E7B3C)      // 白底 4.9:1
-val SuccessGreen80 = Color(0xFF7FD8A0)
-val SuccessGreen90 = Color(0xFFD8F5E3)
+val SuccessGreen10 = Color(0xFF2E3B27)
+val SuccessGreen40 = Color(0xFF5F7A52)
+val SuccessGreen80 = Color(0xFF8FA57E)
+val SuccessGreen90 = Color(0xFFDFE8D8)
 
-val ErrorRed40 = Color(0xFFD70015)          // 白底 5.1:1
-val ErrorRed80 = Color(0xFFFF8A80)
-val ErrorRed90 = Color(0xFFFFE5E5)
-val ErrorRed100 = Color(0xFFFFFFFF)
+val ErrorRed40 = Color(0xFFA5483B)
+val ErrorRed80 = Color(0xFFC97B6B)
+val ErrorRed90 = Color(0xFFF0DAD3)
+val ErrorRed100 = Color(0xFFFDF9F0)
 
-val NeutralGrey10 = LabelLight
-val NeutralGrey90 = Color(0xFFE5E5EA)
-val NeutralGrey95 = GroupedBackgroundLight
+val NeutralGrey10 = InkBlack
+val NeutralGrey90 = Color(0xFFE6DFD1)
+val NeutralGrey95 = PaperWhite
 
 val LightAppColorScheme = lightColorScheme(
-    primary = SystemBlueLight,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE5F1FF),
-    onPrimaryContainer = BluePrimary10,
-    secondary = LabelSecondaryLight,
-    onSecondary = Color.White,
-    secondaryContainer = FillLight,
-    onSecondaryContainer = LabelLight,
-    tertiary = AmberTertiary40,
-    onTertiary = Color.White,
-    tertiaryContainer = AmberTertiary90,
-    onTertiaryContainer = Color(0xFF3D2A00),
+    primary = OchreBrown,
+    onPrimary = Color(0xFFFDF9F0),
+    primaryContainer = Color(0xFFEBD9CC),
+    onPrimaryContainer = Color(0xFF4A3128),
+    secondary = MossGreen,
+    onSecondary = Color(0xFFF6F2E7),
+    secondaryContainer = Color(0xFFDFE3D6),
+    onSecondaryContainer = Color(0xFF2F3427),
+    tertiary = OchreDeep,
+    onTertiary = Color(0xFFFBF7EF),
+    tertiaryContainer = Color(0xFFEBD9CC),
+    onTertiaryContainer = Color(0xFF4A3128),
     error = ErrorRed40,
-    onError = Color.White,
+    onError = Color(0xFFFDF9F0),
     errorContainer = ErrorRed90,
-    onErrorContainer = Color(0xFF41000A),
-    background = GroupedBackgroundLight,
-    onBackground = LabelLight,
-    surface = CardLight,
-    onSurface = LabelLight,
-    surfaceVariant = FillLight,
-    onSurfaceVariant = LabelSecondaryLight,
-    outline = SeparatorLight,
-    outlineVariant = SeparatorOpaqueLight,
-    // —— 表面容器层级（Apple Grouped：页面灰底 + 白色卡片） ——
-    surfaceDim = Color(0xFFE8E8ED),
-    surfaceBright = CardLight,
-    surfaceContainerLowest = CardLight,
-    surfaceContainerLow = CardLight,
-    surfaceContainer = CardLight,
-    surfaceContainerHigh = GroupedBackgroundLight,
-    surfaceContainerHighest = FillLight,
-    // —— 反色角色（Snackbar/Toast 类浮层） ——
-    inverseSurface = LabelLight,
-    inverseOnSurface = Color.White,
-    inversePrimary = SystemBlueDark,
+    onErrorContainer = Color(0xFF4A241E),
+    background = PaperWhite,
+    onBackground = InkBlack,
+    surface = PaperHigh,
+    onSurface = InkBlack,
+    surfaceVariant = OldPaper,
+    onSurfaceVariant = InkMuted,
+    outline = HairlineStrong,
+    outlineVariant = Hairline,
+    surfaceDim = Color(0xFFEAE4D6),
+    surfaceBright = PaperHigh,
+    surfaceContainerLowest = Color(0xFFFFFDF8),
+    surfaceContainerLow = PaperHigh,
+    surfaceContainer = Color(0xFFF7F3EA),
+    surfaceContainerHigh = Color(0xFFF0EADC),
+    surfaceContainerHighest = OldPaper,
+    inverseSurface = Color(0xFF2A2921),
+    inverseOnSurface = PaperWhite,
+    inversePrimary = DimOchre,
 )
 
 val DarkAppColorScheme = darkColorScheme(
-    primary = SystemBlueDark,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF003D6B),
-    onPrimaryContainer = Color(0xFFCFE5FF),
-    secondary = LabelSecondaryDark,
-    onSecondary = Color(0xFF1C1C1E),
-    secondaryContainer = FillDark,
-    onSecondaryContainer = LabelDark,
-    tertiary = AmberTertiary80,
-    onTertiary = Color(0xFF3D2A00),
-    tertiaryContainer = Color(0xFF4A3200),
-    onTertiaryContainer = AmberTertiary90,
-    error = Color(0xFFFF453A),
-    onError = Color(0xFF41000A),
-    errorContainer = Color(0xFF4A0005),
-    onErrorContainer = ErrorRed90,
-    background = GroupedBackgroundDark,
-    onBackground = LabelDark,
-    surface = CardDark,
-    onSurface = LabelDark,
-    surfaceVariant = FillDark,
-    onSurfaceVariant = LabelSecondaryDark,
-    outline = SeparatorDark,
-    outlineVariant = SeparatorOpaqueDark,
-    // —— 表面容器层级（Apple 暗色：纯黑底 + #1C1C1E 卡片 + 递进灰） ——
-    surfaceDim = Color(0xFF0A0A0B),
-    surfaceBright = Color(0xFF2C2C2E),
-    surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = CardDark,
-    surfaceContainer = CardDark,
-    surfaceContainerHigh = FillDark,
-    surfaceContainerHighest = Color(0xFF38383A),
-    // —— 反色角色 ——
-    inverseSurface = Color(0xFFF2F2F7),
-    inverseOnSurface = LabelLight,
-    inversePrimary = SystemBlueLight,
+    primary = DimOchre,
+    onPrimary = DeepInk,
+    primaryContainer = Color(0xFF4A3128),
+    onPrimaryContainer = Color(0xFFF0DCCB),
+    secondary = DimMoss,
+    onSecondary = DeepInk,
+    secondaryContainer = Color(0xFF31362A),
+    onSecondaryContainer = Color(0xFFDCE3D3),
+    tertiary = Color(0xFFB49A6F),
+    onTertiary = DeepInk,
+    tertiaryContainer = Color(0xFF3E3325),
+    onTertiaryContainer = Color(0xFFEFE4D2),
+    error = ErrorRed80,
+    onError = Color(0xFF2A1310),
+    errorContainer = Color(0xFF4A241E),
+    onErrorContainer = Color(0xFFF5DCD4),
+    background = DeepInk,
+    onBackground = DimPaper,
+    surface = DeepInkRaised,
+    onSurface = DimPaper,
+    surfaceVariant = DeepInkInset,
+    onSurfaceVariant = DimInkMuted,
+    outline = DarkHairline,
+    outlineVariant = DarkHairlineSoft,
+    surfaceDim = Color(0xFF131208),
+    surfaceBright = Color(0xFF2C2A22),
+    surfaceContainerLowest = Color(0xFF131208),
+    surfaceContainerLow = DeepInkRaised,
+    surfaceContainer = DeepInkRaised,
+    surfaceContainerHigh = DeepInkInset,
+    surfaceContainerHighest = Color(0xFF363328),
+    inverseSurface = PaperWhite,
+    inverseOnSurface = InkBlack,
+    inversePrimary = OchreDeep,
 )

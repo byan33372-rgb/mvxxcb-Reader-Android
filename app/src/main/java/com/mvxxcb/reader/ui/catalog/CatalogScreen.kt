@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -180,16 +182,16 @@ fun CatalogScreen(
                 .padding(padding)
                 .imePadding(),
         ) {
-            // 搜索框（2.2 Apple 风格：iOS Search Bar —— 灰底填充、10dp 圆角、无描边）
-            OutlinedTextField(
+            // 搜索框（Editorial：下划线输入，非圆角填充）
+            androidx.compose.material3.TextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::onSearchChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.xs),
+                    .padding(horizontal = MaterialTheme.spacing.screenH),
                 placeholder = {
                     Text(
-                        "搜索章节标题",
+                        "搜索章节",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -207,13 +209,13 @@ fun CatalogScreen(
                         TextButton(onClick = { viewModel.clearSearch() }) { Text("清除") }
                     }
                 },
-                shape = RoundedCornerShape(10.dp),
                 singleLine = true,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
                 ),
             )
 
@@ -310,61 +312,68 @@ private fun CatalogChapterItem(
     isCurrent: Boolean,
     onOpenChapter: (Int) -> Unit,
 ) {
-    ListItem(
+    // Editorial：章节行为"目录条目"——左侧栏线标记当前章，细线分隔，已缓存不喧哗
+    Row(
         modifier = Modifier
-            // 2.1 视觉：当前章整行高亮（容器色透明度走 StateTokens，配 CheckCircle 图标 + 文字双通道，
-            // 不只用颜色表达关键信息；性能属性零改动 —— 仍为 ListItem + clickable）
-            .then(
-                if (isCurrent) {
-                    Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = StateTokens.SelectedOverlay))
-                } else {
-                    Modifier
-                },
-            )
+            .fillMaxWidth()
             .clickable(onClick = { onOpenChapter(chapter.chapterIndex) }),
-        headlineContent = {
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .height(56.dp)
+                .background(
+                    if (isCurrent) MaterialTheme.colorScheme.secondary else Color.Transparent,
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = MaterialTheme.spacing.md, top = MaterialTheme.spacing.sm, bottom = MaterialTheme.spacing.sm),
+        ) {
             Text(
                 text = chapter.title.ifEmpty { "（无标题）" },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else null,
-                // 2.1 视觉：缺章用 onSurfaceVariant（≥4.5:1）+「站点已缺失」文字标签表达，弃用 alpha 置灰
-                color = if (chapter.isMissing) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (chapter.isMissing) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
-        supportingContent = {
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isCurrent) {
-                    Icon(
-                        Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(MaterialTheme.spacing.iconSm),
-                        tint = MaterialTheme.colorScheme.primary,
+                when {
+                    isCurrent -> Text(
+                        "当前阅读",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
                     )
-                    Spacer(Modifier.width(MaterialTheme.spacing.xs))
-                    Text("当前阅读", style = MaterialTheme.typography.labelMedium)
-                } else if (chapter.isMissing) {
-                    Text("站点已缺失", style = MaterialTheme.typography.labelMedium)
-                } else if (chapter.wordCount > 0) {
-                    Text("约 ${chapter.wordCount} 字", style = MaterialTheme.typography.labelMedium)
+                    chapter.isMissing -> Text(
+                        "站点已缺失",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    chapter.wordCount > 0 -> Text(
+                        "约 ${chapter.wordCount} 字",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-        },
-        trailingContent = {
-            if (chapter.isCached) {
-                Icon(
-                    Icons.Filled.DownloadDone,
-                    contentDescription = "已缓存",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(MaterialTheme.spacing.iconSm),
-                )
-            }
-        },
-    )
+        }
+        if (!chapter.isCached) {
+            Text(
+                text = "未缓存",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = MaterialTheme.spacing.md),
+            )
+        }
+    }
+    com.mvxxcb.reader.ui.components.Hairline()
 }
 
 /** 2.1.11：当前是否有可用网络（刷新目录仅联网时可用） */

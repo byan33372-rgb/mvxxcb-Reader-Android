@@ -8,6 +8,7 @@ package com.mvxxcb.reader.ui.shelf
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.combinedClickable
@@ -73,6 +74,7 @@ import com.mvxxcb.reader.presentation.shelf.ShelfGroup
 import com.mvxxcb.reader.presentation.shelf.ShelfUiState
 import com.mvxxcb.reader.presentation.shelf.ShelfViewModel
 import com.mvxxcb.reader.ui.components.ConfirmDialog
+import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
 import com.mvxxcb.reader.ui.components.LoadingState
@@ -149,26 +151,41 @@ fun ShelfScreen(
                             horizontal = MaterialTheme.spacing.screenH,
                             vertical = MaterialTheme.spacing.screenV,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.cardGap),
+                        verticalArrangement = Arrangement.Top,
                     ) {
-                        // 五分组过滤 chips（sticky：随内容滚动但常驻可见）
+                        // 五分组过滤（sticky：编辑式顶部区——品牌 + 筛选下划线 tab）
                         stickyHeader(key = "group-chips") {
-                            Column {
-                                // 2.2.1（Apple）：Large Title 与排序入口同一行，去掉空白工具栏
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.background),
+                            ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = MaterialTheme.spacing.xs),
+                                        .padding(top = MaterialTheme.spacing.sm),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "书架",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        modifier = Modifier.weight(1f),
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "简阅",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "一书一世界，一阅一人生",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                     Box {
                                         IconButton(onClick = { sortExpanded = true }) {
-                                            Icon(Icons.Filled.SortByAlpha, contentDescription = "排序")
+                                            Icon(
+                                                Icons.Filled.SortByAlpha,
+                                                contentDescription = "排序",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                         DropdownMenu(
                                             expanded = sortExpanded,
@@ -202,8 +219,8 @@ fun ShelfScreen(
                                 GroupFilterRow(
                                     selected = selectedGroup,
                                     onSelect = { selectedGroup = it },
-                                    modifier = Modifier.padding(bottom = MaterialTheme.spacing.sm),
                                 )
+                                Hairline()
                             }
                         }
                         if (filtered.isEmpty()) {
@@ -270,45 +287,20 @@ private fun GroupFilterRow(
     onSelect: (ShelfGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 2.2（Apple 风格）：iOS 分段控件 —— 灰底槽 + 选中白色滑块，替代 M3 FilterChip
+    // Editorial：下划线文本 tab（不用胶囊 chip）
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
     ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(2.dp),
-        ) {
-            ShelfGroup.entries.forEach { group ->
-                val isSelected = selected == group
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        )
-                        .clickable { onSelect(group) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = group.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                    )
-                }
-            }
+        ShelfGroup.entries.forEach { group ->
+            com.mvxxcb.reader.ui.components.ArchiveTextTab(
+                text = group.label,
+                selected = selected == group,
+                onClick = { onSelect(group) },
+            )
         }
     }
 }
@@ -329,35 +321,36 @@ private fun ShelfBookCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Card(
+    // Editorial：藏书条目 —— 记录式排版（无卡片、细线分隔、衬线书名、字体封面）
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(vertical = MaterialTheme.spacing.md),
     ) {
-        Row(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
-            // WP-PERF：封面按容器物理像素解码（64dp 宽 × 0.72 高），不再按原图全尺寸解码；
-            // 容器固定宽高（width+aspectRatio 一次约束），减少一层冗余 aspectRatio 嵌套。
-            // 2.1 视觉：封面统一 small 圆角裁切 + 无封面时 surfaceVariant 底色占位（书架/导入/详情一致）。
+        Row {
+            // 封面：有图用图；无图用"字体封面"（书名首字，衬线排印——不伪造图片）
             Box(
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(58.dp)
                     .aspectRatio(0.72f)
                     .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.small,
+                    ),
             ) {
                 if (book.coverUrl.isNullOrBlank()) {
-                    // 空封面占位（不伪造图片）
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(
+                            text = book.title.take(1).ifEmpty { "书" },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
@@ -376,50 +369,56 @@ private fun ShelfBookCard(
             }
             Spacer(Modifier.width(MaterialTheme.spacing.md))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = book.title.ifEmpty { "（未识别书名）" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = book.title.ifEmpty { "（未识别书名）" },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
+                        text = book.author?.takeIf { it.isNotBlank() } ?: "作者未知",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (book.lastReadAt != null) {
-                        Spacer(Modifier.width(MaterialTheme.spacing.xs))
-                        // 继续阅读角标
-                        Badge { Text("继续阅读") }
-                    }
                     badge?.let {
-                        Spacer(Modifier.width(MaterialTheme.spacing.xs))
-                        // 下载态角标（2.0 WP-L 五分组）
-                        val containerColor = when (it) {
+                        Spacer(Modifier.width(MaterialTheme.spacing.sm))
+                        val dotColor = when (it) {
                             ShelfDownloadBadge.DOWNLOADING -> MaterialTheme.colorScheme.primary
-                            ShelfDownloadBadge.DOWNLOADED -> MaterialTheme.colorScheme.tertiary
+                            ShelfDownloadBadge.DOWNLOADED -> MaterialTheme.colorScheme.secondary
                             ShelfDownloadBadge.PARTIAL -> MaterialTheme.colorScheme.error
                             ShelfDownloadBadge.LOCAL -> MaterialTheme.colorScheme.secondary
                         }
-                        val contentColor = when (it) {
-                            ShelfDownloadBadge.DOWNLOADING -> MaterialTheme.colorScheme.onPrimary
-                            ShelfDownloadBadge.DOWNLOADED -> MaterialTheme.colorScheme.onTertiary
-                            ShelfDownloadBadge.PARTIAL -> MaterialTheme.colorScheme.onError
-                            ShelfDownloadBadge.LOCAL -> MaterialTheme.colorScheme.onSecondary
-                        }
-                        Badge(containerColor = containerColor, contentColor = contentColor) {
-                            Text(badgeLabel(it))
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(dotColor),
+                        )
+                        Spacer(Modifier.width(MaterialTheme.spacing.xs))
+                        Text(
+                            text = badgeLabel(it),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = dotColor,
+                        )
+                    }
+                    if (book.lastReadAt != null) {
+                        Spacer(Modifier.width(MaterialTheme.spacing.sm))
+                        Text(
+                            text = "在读",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
-                Spacer(Modifier.height(MaterialTheme.spacing.xs))
-                Text(
-                    text = book.author?.takeIf { it.isNotBlank() } ?: "作者未知",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 book.latestChapterTitle?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "最新：$it",
+                        text = "最新 · $it",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -427,32 +426,27 @@ private fun ShelfBookCard(
                     )
                 }
                 Spacer(Modifier.height(MaterialTheme.spacing.xs))
-                val progressText = if (book.totalChapters > 0) {
-                    "共 ${book.totalChapters} 章"
-                } else {
-                    "尚无目录"
-                }
-                Text(
-                    text = progressText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (book.lastReadAt != null) Icons.Filled.AccessTime else Icons.Filled.Today,
-                        contentDescription = null,
-                        modifier = Modifier.size(MaterialTheme.spacing.iconXs),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(
+                        text = if (book.totalChapters > 0) "共 ${book.totalChapters} 章" else "尚无目录",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(MaterialTheme.spacing.xs))
+                    Text(
+                        text = "  ·  ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
                     Text(
                         text = formatTime(book.lastReadAt ?: book.updatedAt),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+        Spacer(Modifier.height(MaterialTheme.spacing.md))
+        Hairline()
     }
 }
 

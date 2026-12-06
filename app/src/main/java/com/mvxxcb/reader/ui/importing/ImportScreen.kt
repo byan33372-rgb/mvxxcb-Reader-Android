@@ -98,30 +98,52 @@ fun ImportScreen(
                 .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.screenV),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
         ) {
-            // —— 输入区 ——（2.1 视觉：medium 圆角让主输入框更醒目，全 App 文本框统一）
-            OutlinedTextField(
+            // —— 输入区 ——（Editorial：衬线标题 + 下划线输入 + 赭棕主操作）
+            Text(
+                text = "导入小说",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "粘贴书籍详情页 / 目录页 / 章节页链接",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            androidx.compose.material3.TextField(
                 value = state.inputText,
                 onValueChange = viewModel::onInputChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("小说网址") },
-                placeholder = { Text("粘贴书籍详情页 / 目录页 / 章节页链接") },
-                shape = MaterialTheme.shapes.medium,
+                placeholder = { Text("https://…") },
                 singleLine = true,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                ),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                OutlinedButton(onClick = { viewModel.readClipboard() }) {
-                    Icon(Icons.Filled.ContentPaste, contentDescription = null)
-                    Spacer(Modifier.width(MaterialTheme.spacing.xs))
-                    Text("粘贴")
-                }
-                Button(onClick = { viewModel.submit() }, enabled = state.inputText.isNotBlank()) {
-                    Text(if (state.phase == ImportPhase.IDLE) "开始解析" else "重新解析")
-                }
+                com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                    text = "粘贴",
+                    onClick = { viewModel.readClipboard() },
+                )
+                com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                    text = if (state.phase == ImportPhase.IDLE) "开始解析" else "重新解析",
+                    onClick = { viewModel.submit() },
+                    enabled = state.inputText.isNotBlank(),
+                )
                 if (state.phase != ImportPhase.IDLE && state.phase != ImportPhase.SUCCESS && state.phase != ImportPhase.FAILED) {
-                    OutlinedButton(onClick = { viewModel.cancel() }) { Text("取消") }
+                    com.mvxxcb.reader.ui.components.ArchiveTextAction(
+                        text = "取消",
+                        onClick = { viewModel.cancel() },
+                    )
                 }
                 if (state.inputText.isNotEmpty()) {
-                    TextButton(onClick = { viewModel.clearInput() }) { Text("清空") }
+                    com.mvxxcb.reader.ui.components.ArchiveTextAction(
+                        text = "清空",
+                        onClick = { viewModel.clearInput() },
+                    )
                 }
             }
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mvxxcb.reader.R
 import com.mvxxcb.reader.core.InteractionJournal
 import com.mvxxcb.reader.domain.model.ContentBlock
@@ -351,16 +352,23 @@ private fun ContinuousChapterDivider(
             .padding(horizontal = settings.horizontalPaddingDp.dp)
             .padding(top = 40.dp, bottom = 4.dp),
     ) {
-        // 2.1 视觉：分隔线透明度走 StateTokens.SubtleDivider（0.25），章首分隔更克制
+        // Editorial：章节分隔 = 细线 + 居中衬线章名（杂志栏目语言）
         HorizontalDivider(
             color = Color(theme.textSecondary).copy(alpha = StateTokens.SubtleDivider),
             thickness = 0.5.dp,
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                fontSize = 15.sp,
+                letterSpacing = 2.sp,
+            ),
             color = Color(theme.textSecondary),
-            modifier = Modifier.padding(top = 12.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp, bottom = 10.dp),
         )
     }
 }

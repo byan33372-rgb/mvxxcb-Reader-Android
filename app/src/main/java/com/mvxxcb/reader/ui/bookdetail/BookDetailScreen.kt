@@ -228,29 +228,27 @@ fun BookDetailScreen(
                         }
 
                         // 操作优先级：开始阅读 > 查看目录 > 下载整本（下方 BookDownloadSection）
+                        // Editorial：主操作赭棕实底、次操作细边框；非胶囊
                         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                            Button(
+                            com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                                text = if (progressChapterIndex != null) {
+                                    "继续阅读 · 第${(progressChapterIndex ?: 0) + 1}章"
+                                } else {
+                                    "开始阅读"
+                                },
                                 onClick = { viewModel.startReading() },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    if (progressChapterIndex != null) {
-                                        "继续阅读 · 第${(progressChapterIndex ?: 0) + 1}章"
-                                    } else {
-                                        "开始阅读"
-                                    },
-                                )
-                            }
-                            OutlinedButton(
+                            )
+                            com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                                text = "查看目录",
                                 onClick = { viewModel.openCatalog() },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
                                 enabled = book.totalChapters > 0,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("查看目录") }
+                            )
                         }
 
                         // WP-L（07 §6.2）：下载整本小说入口 + 任务态 + SAF 导出（可选拆分组件）
+                        com.mvxxcb.reader.ui.components.Hairline(strong = true)
                         BookDownloadSection(
                             container = container,
                             bookId = bookId,
@@ -260,40 +258,40 @@ fun BookDetailScreen(
                             onOpenCrawlCenter = { onOpenCrawlCenter?.invoke() },
                         )
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        ) {
-                            Column(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
-                                Text("简介", style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(MaterialTheme.spacing.xs))
-                                Text(
-                                    text = description ?: "（未识别简介）",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = if (descriptionCollapsible && !descriptionExpanded) {
-                                        4
-                                    } else {
-                                        Int.MAX_VALUE
-                                    },
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (descriptionCollapsible) {
-                                    TextButton(
-                                        onClick = { descriptionExpanded = !descriptionExpanded },
-                                        modifier = Modifier.padding(top = MaterialTheme.spacing.xs),
-                                    ) {
-                                        Text(if (descriptionExpanded) "收起" else "展开全文")
-                                    }
+                        // Editorial：简介为"栏目文"，细线分隔、衬线小节名
+                        com.mvxxcb.reader.ui.components.Hairline(strong = true)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            com.mvxxcb.reader.ui.components.EyebrowLabel("简介")
+                            Spacer(Modifier.height(MaterialTheme.spacing.sm))
+                            Text(
+                                text = description ?: "（未识别简介）",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (descriptionCollapsible && !descriptionExpanded) {
+                                    4
+                                } else {
+                                    Int.MAX_VALUE
+                                },
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (descriptionCollapsible) {
+                                TextButton(
+                                    onClick = { descriptionExpanded = !descriptionExpanded },
+                                    modifier = Modifier.padding(top = MaterialTheme.spacing.xs),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                ) {
+                                    Text(
+                                        text = if (descriptionExpanded) "收起" else "展开全文",
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }
                         }
+                        com.mvxxcb.reader.ui.components.Hairline()
 
                         Text(
                             text = "来源：${book.sourceDomain}",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

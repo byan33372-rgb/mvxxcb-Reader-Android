@@ -192,6 +192,8 @@ fun AppNavHost(
                             popUpTo(Routes.READER) { inclusive = true }
                         }
                     },
+                    // 2.3：快捷面板「更多阅读设置」此前未接线（只关闭面板）——补全入口
+                    onOpenReaderSettings = { navController.navigate(Routes.READER_SETTINGS) },
                 )
             }
 

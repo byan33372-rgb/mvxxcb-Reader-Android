@@ -254,6 +254,8 @@ fun CatalogScreen(
                     // （loadMore 换窗口列表实例时可见行不因无关状态变化整行重执行）
                     val displayList = state.searchResults ?: state.chapters
                     val currentId = state.currentChapterId
+                    // 已读判定（轻量、不改数据层）：进度之前的章节视为已读，视觉降权
+                    val currentIndex = displayList.firstOrNull { it.id == currentId }?.chapterIndex
                     val openChapter = viewModel::openChapter
                     LazyColumn(
                         state = listState,
@@ -268,6 +270,7 @@ fun CatalogScreen(
                             CatalogChapterItem(
                                 chapter = chapter,
                                 isCurrent = chapter.id == currentId,
+                                currentChapterIndex = currentIndex,
                                 onOpenChapter = openChapter,
                             )
                         }
@@ -310,12 +313,18 @@ fun CatalogScreen(
 private fun CatalogChapterItem(
     chapter: ChapterMeta,
     isCurrent: Boolean,
+    currentChapterIndex: Int?,
     onOpenChapter: (Int) -> Unit,
 ) {
-    // Editorial：章节行为"目录条目"——左侧栏线标记当前章，细线分隔，已缓存不喧哗
+    // Editorial：章节行为"目录条目"——章号/章名分栏，左栏线 + 柔和底色标记当前章，细线分隔
+    val isRead = !isCurrent && currentChapterIndex != null && chapter.chapterIndex < currentChapterIndex
+    val (chapterNumber, chapterName) = splitChapterTitle(chapter.title)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (isCurrent) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
+            )
             .clickable(onClick = { onOpenChapter(chapter.chapterIndex) }),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -332,34 +341,51 @@ private fun CatalogChapterItem(
                 .weight(1f)
                 .padding(start = MaterialTheme.spacing.md, top = MaterialTheme.spacing.sm, bottom = MaterialTheme.spacing.sm),
         ) {
-            Text(
-                text = chapter.title.ifEmpty { "（无标题）" },
-                style = MaterialTheme.typography.titleMedium,
-                color = if (chapter.isMissing) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (chapterNumber.isNotEmpty()) {
+                    // 章号：弱标签（无衬线小字），与章名的主次分开
+                    Text(
+                        text = chapterNumber,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isCurrent) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.width(64.dp),
+                    )
+                }
+                Text(
+                    text = chapterName.ifEmpty { "（无标题）" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        chapter.isMissing -> MaterialTheme.colorScheme.onSurfaceVariant
+                        isRead -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    isCurrent -> Text(
-                        "当前阅读",
+                val meta = when {
+                    isCurrent -> "当前阅读"
+                    chapter.isMissing -> "站点已缺失"
+                    isRead && chapter.wordCount > 0 -> "已读 · 约 ${chapter.wordCount} 字"
+                    isRead -> "已读"
+                    chapter.wordCount > 0 -> "约 ${chapter.wordCount} 字"
+                    else -> null
+                }
+                if (meta != null) {
+                    Text(
+                        text = meta,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    chapter.isMissing -> Text(
-                        "站点已缺失",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    chapter.wordCount > 0 -> Text(
-                        "约 ${chapter.wordCount} 字",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isCurrent) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -374,6 +400,19 @@ private fun CatalogChapterItem(
         }
     }
     com.mvxxcb.reader.ui.components.Hairline()
+}
+
+/** 章号/章名拆分：仅当标题以「第…章」开头且编号合法时拆分，拆不开则整条作章名 */
+private fun splitChapterTitle(title: String): Pair<String, String> {
+    val t = title.trim()
+    if (!t.startsWith("第")) return "" to t
+    val idx = t.indexOf('章')
+    if (idx <= 1 || idx > 9) return "" to t
+    val core = t.substring(1, idx)
+    val numeral = "零一二三四五六七八九十百千万两〇"
+    if (core.any { !it.isDigit() && it !in numeral }) return "" to t
+    val name = t.substring(idx + 1).trimStart(' ', '·', '、', ',', '，', ':', '：', '.', '．', '-', '—')
+    return t.substring(0, idx + 1) to name
 }
 
 /** 2.1.11：当前是否有可用网络（刷新目录仅联网时可用） */

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,12 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,7 +36,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +53,10 @@ import com.mvxxcb.reader.domain.model.ReadingMode
 import com.mvxxcb.reader.domain.model.ScreenOrientation
 import com.mvxxcb.reader.presentation.settings.ReaderSettingsViewModel
 import com.mvxxcb.reader.reader.theme.ReaderThemes
+import com.mvxxcb.reader.ui.components.ArchiveOutlineButton
+import com.mvxxcb.reader.ui.components.ArchiveTextTab
+import com.mvxxcb.reader.ui.components.EyebrowLabel
+import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
@@ -103,10 +107,11 @@ fun ReaderSettingsScreen(
             SectionTitle("字体")
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                 ReaderFontFamily.entries.forEach { family ->
-                    FilterChip(
+                    ArchiveTextTab(
+                        text = familyLabel(family),
                         selected = settings.fontFamily == family,
                         onClick = { viewModel.update { it.copy(fontFamily = family) } },
-                        label = { Text(familyLabel(family)) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -153,47 +158,50 @@ fun ReaderSettingsScreen(
 
             // —— 阅读主题 ——
             SectionTitle("阅读主题")
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                listOf(BackgroundTheme.WHITE, BackgroundTheme.CREAM, BackgroundTheme.EYE_CARE_GREEN)
-                    .forEach { theme -> ThemeSwatch(theme, settings, viewModel) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                listOf(BackgroundTheme.DARK_GRAY, BackgroundTheme.BLACK)
-                    .forEach { theme -> ThemeSwatch(theme, settings, viewModel) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                BackgroundTheme.entries.forEach { theme -> ThemeSwatch(theme, settings, viewModel) }
             }
 
             // —— 翻页模式 ——（2.0：滚动/仿真/连续三选，与 ReaderSettingsSheet 快捷面板同款逻辑）
             SectionTitle("翻页模式")
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                FilterChip(
+                ArchiveTextTab(
+                    text = "上下滚动",
                     selected = settings.readingMode == ReadingMode.SCROLL,
                     onClick = { viewModel.update { it.copy(readingMode = ReadingMode.SCROLL) } },
-                    label = { Text("上下滚动") },
+                    modifier = Modifier.weight(1f),
                 )
-                FilterChip(
+                ArchiveTextTab(
+                    text = "仿真翻页",
                     selected = settings.readingMode == ReadingMode.PAGE_SIMULATED,
                     onClick = { viewModel.update { it.copy(readingMode = ReadingMode.PAGE_SIMULATED) } },
-                    label = { Text("仿真翻页") },
+                    modifier = Modifier.weight(1f),
                 )
-                FilterChip(
+                ArchiveTextTab(
+                    text = stringResource(R.string.mode_continuous),
                     selected = settings.readingMode == ReadingMode.CONTINUOUS,
                     onClick = { viewModel.update { it.copy(readingMode = ReadingMode.CONTINUOUS) } },
-                    label = { Text(stringResource(R.string.mode_continuous)) },
+                    modifier = Modifier.weight(1f),
                 )
             }
 
             // —— 亮度 ——
             SectionTitle("亮度")
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                FilterChip(
+                ArchiveTextTab(
+                    text = "跟随系统",
                     selected = settings.brightnessMode == BrightnessMode.SYSTEM,
                     onClick = { viewModel.update { it.copy(brightnessMode = BrightnessMode.SYSTEM) } },
-                    label = { Text("跟随系统") },
+                    modifier = Modifier.weight(1f),
                 )
-                FilterChip(
+                ArchiveTextTab(
+                    text = "自定义",
                     selected = settings.brightnessMode == BrightnessMode.CUSTOM,
                     onClick = { viewModel.update { it.copy(brightnessMode = BrightnessMode.CUSTOM) } },
-                    label = { Text("自定义") },
+                    modifier = Modifier.weight(1f),
                 )
             }
             if (settings.brightnessMode == BrightnessMode.CUSTOM) {
@@ -209,10 +217,11 @@ fun ReaderSettingsScreen(
             SectionTitle("屏幕方向")
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                 ScreenOrientation.entries.forEach { orientation ->
-                    FilterChip(
+                    ArchiveTextTab(
+                        text = orientationLabel(orientation),
                         selected = settings.screenOrientation == orientation,
                         onClick = { viewModel.update { it.copy(screenOrientation = orientation) } },
-                        label = { Text(orientationLabel(orientation)) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -228,7 +237,11 @@ fun ReaderSettingsScreen(
                 viewModel.update { it.copy(autoPrefetchNext = !settings.autoPrefetchNext) }
             }
 
-            OutlinedButton(onClick = { viewModel.resetToDefault() }) { Text("恢复默认设置") }
+            ArchiveOutlineButton(
+                text = "恢复默认设置",
+                onClick = { viewModel.resetToDefault() },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -286,30 +299,51 @@ private fun ThemeSwatch(
 ) {
     val resolved = ReaderThemes.of(theme)
     val selected = settings.backgroundTheme == theme
-    Box(
-        modifier = Modifier
-            // 2.1 无障碍：色板触控目标 44dp → 48dp（§4.4 最小触控目标）
-            .size(MaterialTheme.spacing.touchTarget)
-            .background(Color(resolved.background), CircleShape)
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = CircleShape,
+    // Editorial：纸样色卡（方角微圆、选中苔绿描边），而非大圆点
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(resolved.background))
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                    shape = RoundedCornerShape(4.dp),
+                )
+                .clickable { viewModel.update { it.copy(backgroundTheme = theme) } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "文",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(resolved.textPrimary),
             )
-            .clickable { viewModel.update { it.copy(backgroundTheme = theme) } },
-        contentAlignment = Alignment.Center,
-    ) {
+        }
+        Spacer(Modifier.height(MaterialTheme.spacing.xs))
         Text(
             text = themeLabel(theme),
-            style = MaterialTheme.typography.labelMedium,
-            color = Color(resolved.textPrimary),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
         )
     }
 }
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleMedium)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        EyebrowLabel(text)
+        Spacer(Modifier.height(MaterialTheme.spacing.xs))
+        Hairline()
+    }
 }
 
 @Composable
@@ -329,15 +363,18 @@ private fun SliderSetting(
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, onToggle: () -> Unit) {
     // 2.1 无障碍：整行可点击（触达 ≥48dp），Switch 自身不再单独消费点击
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = MaterialTheme.spacing.touchTarget)
-            .clickable(onClick = onToggle),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = null)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = MaterialTheme.spacing.touchTarget)
+                .clickable(onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Switch(checked = checked, onCheckedChange = null)
+        }
+        Hairline()
     }
 }
 

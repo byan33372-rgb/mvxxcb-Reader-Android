@@ -52,6 +52,9 @@ import com.mvxxcb.reader.domain.model.CrawlState
 import com.mvxxcb.reader.presentation.crawl.CrawlCenterEvent
 import com.mvxxcb.reader.presentation.crawl.CrawlCenterViewModel
 import com.mvxxcb.reader.presentation.crawl.CrawlTaskItem
+import com.mvxxcb.reader.ui.components.ArchiveOutlineButton
+import com.mvxxcb.reader.ui.components.ArchivePrimaryButton
+import com.mvxxcb.reader.ui.components.ArchiveTextAction
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
 import com.mvxxcb.reader.ui.components.LoadingState
@@ -161,8 +164,13 @@ private fun CrawlTaskCard(
     onOpenBook: () -> Unit,
 ) {
     val task = item.task
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
+    // Editorial：任务条目（细线分隔，非卡片墙）
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = MaterialTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
+    ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 封面占位：书名首字（不加载远端图片，Coil 红线）；2.1 视觉：small 圆角统一
                 Box(
@@ -226,7 +234,8 @@ private fun CrawlTaskCard(
             }
             task.currentChapterTitle?.takeIf { it.isNotBlank() }?.let { title ->
                 Text(
-                    text = "当前：第${task.currentChapterIndex + 1}章 $title",
+                    // 站名标题多自带「第N章」，此处不再叠加数字，避免「第1100章 第1037章」的重复
+                    text = "当前：$title",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -257,24 +266,25 @@ private fun CrawlTaskCard(
             // 操作行：按 K9 状态机出现可用按钮（全部真实接业务：K10 / 仓库终态删除契约）
             // 2.1（M1）：FlowRow —— 按钮最多时（打开/暂停/取消/重试/清除）换行不溢出
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                TextButton(onClick = onOpenBook) { Text("打开小说") }
+                // 2.3：Editorial 按钮（8dp 微圆角，非胶囊）；主/次操作分层
+                ArchiveTextAction(text = "打开小说", onClick = onOpenBook)
                 if (item.canPause) {
-                    OutlinedButton(onClick = onPause) { Text("暂停") }
+                    ArchiveOutlineButton(text = "暂停", onClick = onPause)
                 }
                 if (item.canResume) {
-                    Button(onClick = onResume) { Text("继续") }
+                    ArchivePrimaryButton(text = "继续", onClick = onResume)
                 }
                 if (item.canCancel) {
-                    OutlinedButton(onClick = onCancel) { Text("取消") }
+                    ArchiveOutlineButton(text = "取消", onClick = onCancel)
                 }
                 if (item.canRetryFailures) {
-                    Button(onClick = onRetryFailures) { Text("重试失败章") }
+                    ArchivePrimaryButton(text = "重试失败章", onClick = onRetryFailures)
                 }
                 if (item.canDelete) {
-                    OutlinedButton(onClick = onDelete) { Text("清除记录") }
+                    ArchiveOutlineButton(text = "清除记录", onClick = onDelete)
                 }
             }
-        }
+            com.mvxxcb.reader.ui.components.Hairline()
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,8 @@ import com.mvxxcb.reader.domain.error.ReaderError
 import com.mvxxcb.reader.domain.model.ThemeMode
 import com.mvxxcb.reader.presentation.settings.AppSettingsViewModel
 import com.mvxxcb.reader.ui.components.ErrorText
+import com.mvxxcb.reader.ui.components.EyebrowLabel
+import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
@@ -104,64 +107,43 @@ fun SettingsScreen(
                 .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.screenV),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
         ) {
-            // —— 外观 ——
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.DarkMode, contentDescription = null)
-                        Spacer(Modifier.width(MaterialTheme.spacing.sm))
-                        Text("外观", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(Modifier.height(MaterialTheme.spacing.sm))
-                    ThemeMode.entries.forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.update { it.copy(themeMode = mode) } },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = preferences.themeMode == mode,
-                                onClick = { viewModel.update { it.copy(themeMode = mode) } },
-                            )
-                            Text(
-                                text = when (mode) {
-                                    ThemeMode.SYSTEM -> "跟随系统"
-                                    ThemeMode.LIGHT -> "浅色"
-                                    ThemeMode.DARK -> "深色"
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                    }
-                    if (isDynamicColorSupported) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.xs))
-                        // 2.1 无障碍：整行可点击切换（触达 ≥48dp），Switch 自身不再单独消费点击
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.update { it.copy(dynamicColor = !preferences.dynamicColor) }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Palette, contentDescription = null)
-                            Spacer(Modifier.width(MaterialTheme.spacing.sm))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("动态取色", style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    "Android 12+ 壁纸取色",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = preferences.dynamicColor,
-                                onCheckedChange = null,
-                            )
-                        }
+            // —— 外观 ——（Editorial：栏目眉题 + 细线，不用大卡片）
+            Column(modifier = Modifier.fillMaxWidth()) {
+                EyebrowLabel("外观")
+                Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                ThemeMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MaterialTheme.spacing.touchTarget)
+                            .clickable { viewModel.update { it.copy(themeMode = mode) } },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = preferences.themeMode == mode,
+                            onClick = { viewModel.update { it.copy(themeMode = mode) } },
+                        )
+                        Text(
+                            text = when (mode) {
+                                ThemeMode.SYSTEM -> "跟随系统"
+                                ThemeMode.LIGHT -> "浅色"
+                                ThemeMode.DARK -> "深色"
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                     }
                 }
+                if (isDynamicColorSupported) {
+                    // 2.3：品牌色彩体系为唯一真源（动态取色仅保留偏好开关的兼容提示，不再覆盖调色板）
+                    Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                    Text(
+                        text = "简阅使用固定品牌色谱 · 纸白与墨色随外观切换",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(MaterialTheme.spacing.sm))
+                Hairline()
             }
 
             // —— 入口 ——
@@ -230,44 +212,50 @@ private fun FeedbackEntry(
     error: ReaderError?,
     onClick: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(MaterialTheme.spacing.md)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !generating, onClick = onClick),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.BugReport, contentDescription = null)
-                Spacer(Modifier.width(MaterialTheme.spacing.md))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_feedback_title), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_feedback_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (generating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-            }
-            if (generating) {
-                Spacer(Modifier.height(MaterialTheme.spacing.sm))
+    // Editorial：条目式（细线分隔），与其它入口同一视觉语言
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = MaterialTheme.spacing.touchTarget)
+                .clickable(enabled = !generating, onClick = onClick)
+                .padding(vertical = MaterialTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.BugReport,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(MaterialTheme.spacing.iconMd),
+            )
+            Spacer(Modifier.width(MaterialTheme.spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_feedback_title), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    stringResource(R.string.feedback_generating),
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(R.string.settings_feedback_subtitle),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (error != null) {
-                Spacer(Modifier.height(MaterialTheme.spacing.sm))
-                ErrorText(error = error)
+            if (generating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                )
             }
         }
+        if (generating) {
+            Text(
+                stringResource(R.string.feedback_generating),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (error != null) {
+            ErrorText(error = error)
+        }
+        Hairline()
     }
 }
 
@@ -278,24 +266,37 @@ private fun SettingsEntry(
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    // Editorial：条目式入口（细线分隔、无卡片），标题衬线
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(MaterialTheme.spacing.md),
+                .padding(vertical = MaterialTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null)
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(MaterialTheme.spacing.iconMd),
+            )
             Spacer(Modifier.width(MaterialTheme.spacing.md))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Text(
+                "›",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        com.mvxxcb.reader.ui.components.Hairline()
     }
 }

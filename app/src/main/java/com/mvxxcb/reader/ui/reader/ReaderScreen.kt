@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import com.mvxxcb.reader.R
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -245,7 +246,13 @@ fun ReaderScreen(
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.sm),
+                // 2.3：沉浸态顶部预留裁切区余量，避免 HUD 贴边被裁
+                .padding(
+                    start = MaterialTheme.spacing.md,
+                    end = MaterialTheme.spacing.md,
+                    top = 14.dp,
+                    bottom = MaterialTheme.spacing.sm,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

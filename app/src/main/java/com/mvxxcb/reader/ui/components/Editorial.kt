@@ -35,7 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mvxxcb.reader.ui.theme.spacing
 
 /** 细分隔线（出版物规则线；strong = 稍重，用于区块分隔） */
@@ -192,6 +195,65 @@ fun ArchiveTextTab(
                 .fillMaxWidth()
                 .height(2.dp)
                 .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+        )
+    }
+}
+
+/** 字排封面标题：仅当破折号后的内容出现作者名时，判定为站点后缀并裁掉（显示层启发式，不改数据） */
+private fun typographicTitle(title: String, author: String?): String {
+    val t = title.trim()
+    val dash = t.indexOf('-')
+    if (dash > 2 && !author.isNullOrBlank() && t.substring(dash).contains(author)) {
+        return t.substring(0, dash).trim()
+    }
+    return t
+}
+
+/**
+ * 字排封面（无远端封面时的统一替代）：书名为主、作者为脚注、细线为版记。
+ * 不伪造图片、不用首字代替书名；同一套规则用于书架与详情，保证跨页一致。
+ */
+@Composable
+fun TypographicCover(
+    title: String,
+    author: String?,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .padding(if (compact) 5.dp else 10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = if (compact) 12.dp else 18.dp, height = 1.dp)
+                .background(MaterialTheme.colorScheme.outline),
+        )
+        Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+        Text(
+            text = typographicTitle(title, author).ifBlank { "未命名" },
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = FontFamily.Serif,
+                fontSize = if (compact) 9.sp else 15.sp,
+                lineHeight = if (compact) 11.sp else 19.sp,
+                letterSpacing = 0.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = if (compact) 3 else 5,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = author?.takeIf { it.isNotBlank() } ?: "佚名",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (compact) 7.5.sp else 10.sp,
+                letterSpacing = 0.5.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

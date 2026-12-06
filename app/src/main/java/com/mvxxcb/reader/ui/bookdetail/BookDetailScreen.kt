@@ -102,7 +102,8 @@ fun BookDetailScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(state.book?.title?.ifEmpty { "书籍详情" } ?: "书籍详情") },
+                // 2.3：书名已在页头作为主角，顶栏不再重复长书名
+                title = { Text("书籍详情") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -163,25 +164,19 @@ fun BookDetailScreen(
                             // 2.1 视觉：封面统一 small 圆角裁切 + surfaceVariant 占位（与书架一致）
                             Box(
                                 modifier = Modifier
-                                    .width(96.dp)
+                                    .width(112.dp)
                                     .aspectRatio(0.72f)
                                     .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (book.coverUrl.isNullOrBlank()) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.MenuBook,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            "无封面",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    // 2.3：字排封面（书名 + 作者），让封面重新成为视觉主体
+                                    com.mvxxcb.reader.ui.components.TypographicCover(
+                                        title = book.title,
+                                        author = book.author,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 } else {
                                     AsyncImage(
                                         model = book.coverUrl,
@@ -195,7 +190,8 @@ fun BookDetailScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = book.title.ifEmpty { "（未识别书名）" },
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    // 2.3：书名上限 22sp，避免与封面争抢层级
+                                    style = MaterialTheme.typography.titleLarge,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                 )

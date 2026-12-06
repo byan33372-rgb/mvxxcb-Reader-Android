@@ -225,15 +225,29 @@ fun ShelfScreen(
                         }
                         if (filtered.isEmpty()) {
                             item(key = "group-empty") {
-                                Text(
-                                    text = "「${selectedGroup.label}」分组暂无书籍",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = MaterialTheme.spacing.xl),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                )
+                                        .padding(
+                                            top = MaterialTheme.spacing.xl,
+                                            bottom = MaterialTheme.spacing.xl,
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = groupEmptyTitle(selectedGroup),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                    Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                                    Text(
+                                        text = groupEmptyHint(selectedGroup),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
                             }
                         }
                         // WP-PERF：稳定 key（bookId）+ contentType（同构卡片行复用）+
@@ -278,6 +292,24 @@ private fun filterBooksInGroup(
     else -> books.filter { book ->
         com.mvxxcb.reader.presentation.shelf.ShelfGrouping.groupOf(badges[book.id]) == group
     }
+}
+
+/** 空分组标题：说明当前分组是什么，而非只报「没有」 */
+private fun groupEmptyTitle(group: ShelfGroup): String = when (group) {
+    ShelfGroup.ALL -> "书架还是空的"
+    ShelfGroup.ONLINE -> "暂无在线阅读"
+    ShelfGroup.DOWNLOADING -> "没有进行中的下载"
+    ShelfGroup.DOWNLOADED -> "还没有已下载的书"
+    ShelfGroup.LOCAL -> "还没有本地导入的书"
+}
+
+/** 空分组提示：给出可执行的下一步（不放假按钮） */
+private fun groupEmptyHint(group: ShelfGroup): String = when (group) {
+    ShelfGroup.ALL -> "粘贴小说网址，一键导入开始阅读"
+    ShelfGroup.ONLINE -> "在「发现·导入」粘贴网址，加入书架在线阅读"
+    ShelfGroup.DOWNLOADING -> "在书籍详情页选择「下载整本小说」"
+    ShelfGroup.DOWNLOADED -> "整本下载完成后会自动归入此处"
+    ShelfGroup.LOCAL -> "在「发现·导入」选择 TXT 文件导入本地书"
 }
 
 /** 五分组过滤 chips（全部/在线/下载中/已下载/本地导入） */
@@ -343,16 +375,13 @@ private fun ShelfBookCard(
                     ),
             ) {
                 if (book.coverUrl.isNullOrBlank()) {
-                    Box(
+                    // 2.3：字排封面（书名 + 作者），不再是单个首字
+                    com.mvxxcb.reader.ui.components.TypographicCover(
+                        title = book.title,
+                        author = book.author,
+                        compact = true,
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = book.title.take(1).ifEmpty { "书" },
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    )
                 } else {
                     val context = LocalContext.current
                     val density = LocalDensity.current

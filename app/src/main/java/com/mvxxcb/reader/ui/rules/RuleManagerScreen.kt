@@ -55,6 +55,9 @@ import com.mvxxcb.reader.presentation.rules.RuleManagerViewModel
 import com.mvxxcb.reader.ui.components.ConfirmDialog
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
+import com.mvxxcb.reader.ui.components.ArchiveTextAction
+import com.mvxxcb.reader.ui.components.ArchiveTextTab
+import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.components.listContentPadding
@@ -216,11 +219,13 @@ private fun RuleCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    // 2.3：条目式（细线分隔），不再是卡片墙
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(MaterialTheme.spacing.md),
+                .padding(vertical = MaterialTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -241,6 +246,7 @@ private fun RuleCard(
                 Icon(Icons.Filled.Delete, contentDescription = "删除规则", tint = MaterialTheme.colorScheme.error)
             }
         }
+        Hairline()
     }
 }
 
@@ -255,6 +261,8 @@ private fun RuleImportDialog(
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("导入规则 JSON") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
@@ -268,29 +276,31 @@ private fun RuleImportDialog(
                     shape = MaterialTheme.shapes.medium,
                     isError = jsonText.isNotBlank() && !valid,
                 )
-                Row {
-                    androidx.compose.material3.FilterChip(
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+                    ArchiveTextTab(
+                        text = "按 ID 合并",
                         selected = mode == RuleImportMode.MERGE_BY_ID,
                         onClick = { mode = RuleImportMode.MERGE_BY_ID },
-                        label = { Text("按 ID 合并") },
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(MaterialTheme.spacing.sm))
-                    androidx.compose.material3.FilterChip(
+                    ArchiveTextTab(
+                        text = "全部覆盖",
                         selected = mode == RuleImportMode.OVERWRITE_ALL,
                         onClick = { mode = RuleImportMode.OVERWRITE_ALL },
-                        label = { Text("全部覆盖") },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            ArchiveTextAction(
+                text = "导入",
                 onClick = { onImport(jsonText, mode) },
                 enabled = valid,
-            ) { Text("导入") }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            ArchiveTextAction(text = "取消", onClick = onDismiss)
         },
     )
 }

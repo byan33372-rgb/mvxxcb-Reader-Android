@@ -75,18 +75,13 @@ val MaterialTheme.extendedColors: ExtendedColors
 @Composable
 fun AppTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    dynamicColor: Boolean = false,
+    // 2.3：品牌色彩体系（Editorial Literary Archive）为唯一视觉真源，
+    // 动态取色仅保留参数兼容（不再覆盖品牌调色板，避免系统蓝紫渗入）。
+    @Suppress("UNUSED_PARAMETER") dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = rememberAppDarkTheme(themeMode)
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkAppColorScheme
-        else -> LightAppColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkAppColorScheme else LightAppColorScheme
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
     CompositionLocalProvider(
         LocalSpacing provides Spacing(),

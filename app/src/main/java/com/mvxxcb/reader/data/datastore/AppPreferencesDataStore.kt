@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.mvxxcb.reader.common.log.AppLogger
 import com.mvxxcb.reader.domain.model.AppPreferences
 import com.mvxxcb.reader.domain.model.ThemeMode
+import com.mvxxcb.reader.domain.model.ThemePalette
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,7 @@ class AppPreferencesDataStore(
         val next = transform(current())
         raw.edit { prefs ->
             prefs[SettingsKeys.App.THEME_MODE] = next.themeMode.name
+            prefs[SettingsKeys.App.THEME_PALETTE] = next.themePalette.name
             prefs[SettingsKeys.App.DYNAMIC_COLOR] = next.dynamicColor
         }
     }
@@ -54,6 +56,10 @@ class AppPreferencesDataStore(
         themeMode = EnumParser.parseOr(
             prefs[SettingsKeys.App.THEME_MODE], "app.themeMode",
             ThemeMode.SYSTEM, logger,
+        ),
+        themePalette = EnumParser.parseOr(
+            prefs[SettingsKeys.App.THEME_PALETTE], "app.themePalette",
+            ThemePalette.BRAND, logger,
         ),
         dynamicColor = prefs[SettingsKeys.App.DYNAMIC_COLOR] ?: false,
     )

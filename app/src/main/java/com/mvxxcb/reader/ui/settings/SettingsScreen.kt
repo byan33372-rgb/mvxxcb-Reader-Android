@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mvxxcb.reader.di.AppContainer
 import com.mvxxcb.reader.domain.model.ThemeMode
+import com.mvxxcb.reader.domain.model.ThemePalette
 import com.mvxxcb.reader.presentation.settings.AppSettingsViewModel
 import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
@@ -79,9 +80,20 @@ fun SettingsScreen(
                 title = "我的",
             )
 
-            // —— 外观 ——（品牌色谱说明 + 单选行；2.3 起动态取色不再覆盖调色板）
+            // —— 外观 ——（2.4.1：配色方案 + 明暗三态；动态取色不再覆盖调色板）
             MenuGroup(header = "外观") {
                 Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+                    ThemePalette.entries.forEach { palette ->
+                        com.mvxxcb.reader.ui.components.ArchiveTextTab(
+                            text = paletteLabel(palette),
+                            selected = preferences.themePalette == palette,
+                            onClick = { viewModel.update { it.copy(themePalette = palette) } },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(MaterialTheme.spacing.sm))
                 ThemeMode.entries.forEach { mode ->
                     Row(
                         modifier = Modifier
@@ -105,8 +117,19 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
+                if (preferences.themeMode == ThemeMode.SYSTEM) {
+                    Text(
+                        text = if (androidx.compose.foundation.isSystemInDarkTheme()) {
+                            "跟随系统 · 当前已同步为深色"
+                        } else {
+                            "跟随系统 · 当前已同步为浅色"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
                 Text(
-                    text = "简阅使用固定品牌色谱 · 纸白与墨色随外观切换",
+                    text = "纸白 / 水墨 / 藏青三套配色 · 明暗随手机系统即时切换",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -146,4 +169,11 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+/** 配色方案显示名（2.4.1） */
+private fun paletteLabel(palette: ThemePalette): String = when (palette) {
+    ThemePalette.BRAND -> "纸白"
+    ThemePalette.INK -> "水墨"
+    ThemePalette.NAVY -> "藏青"
 }

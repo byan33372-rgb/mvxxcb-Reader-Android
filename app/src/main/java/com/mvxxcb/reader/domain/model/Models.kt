@@ -106,5 +106,9 @@ enum class ScreenOrientation { SYSTEM, PORTRAIT, LANDSCAPE }
 data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,        // 应用明暗
     val dynamicColor: Boolean = false,                  // Android 12+ 动态取色
+    val themePalette: ThemePalette = ThemePalette.BRAND, // 应用配色方案
 )
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** 应用外壳配色方案（2.4.1）：BRAND=纸白苔绿（默认）/ INK=水墨 / NAVY=藏青。仅外壳，阅读器五主题独立。 */
+enum class ThemePalette { BRAND, INK, NAVY }

@@ -39,6 +39,7 @@ object SettingsKeys {
         const val FILE_NAME = "app_preferences.preferences_pb"
 
         val THEME_MODE = stringPreferencesKey("app.themeMode")                // SYSTEM/LIGHT/DARK
+        val THEME_PALETTE = stringPreferencesKey("app.themePalette")          // BRAND/INK/NAVY
         val DYNAMIC_COLOR = booleanPreferencesKey("app.dynamicColor")
     }
 }

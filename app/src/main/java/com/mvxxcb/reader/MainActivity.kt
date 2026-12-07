@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = AppPreferences())
             // 系统栏图标明暗随应用主题：浅色主题深图标 / 深色主题浅图标（07 §6 状态栏随主题）
             SyncSystemBarAppearance(activity = this, darkTheme = rememberAppDarkTheme(prefs.themeMode))
-            AppTheme(themeMode = prefs.themeMode, dynamicColor = prefs.dynamicColor) {
+            AppTheme(themeMode = prefs.themeMode, palette = prefs.themePalette, dynamicColor = prefs.dynamicColor) {
                 AppNavHost(container = container, initialSharedText = sharedText)
             }
         }

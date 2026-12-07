@@ -58,7 +58,11 @@ import com.mvxxcb.reader.ui.components.ErrorBanner
 import com.mvxxcb.reader.ui.components.ArchiveTextAction
 import com.mvxxcb.reader.ui.components.ArchiveTextTab
 import com.mvxxcb.reader.ui.components.Hairline
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.components.listContentPadding
 import java.text.SimpleDateFormat
@@ -88,27 +92,21 @@ fun RuleManagerScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text("规则管理") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
+            PageBar(
+                title = "规则管理",
+                onBack = onBack,
                 actions = {
+                    IconButton(onClick = onCreateRule) {
+                        Icon(Icons.Outlined.Add, contentDescription = "新建规则")
+                    }
                     IconButton(onClick = { viewModel.exportAll() }) {
-                        Icon(Icons.Filled.FileDownload, contentDescription = "导出全部规则")
+                        Icon(Icons.Outlined.FileDownload, contentDescription = "导出全部规则")
                     }
                     IconButton(onClick = { showImportDialog = true }) {
-                        Icon(Icons.Filled.FileUpload, contentDescription = "导入规则")
+                        Icon(Icons.Outlined.FileUpload, contentDescription = "导入规则")
                     }
                 },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onCreateRule) {
-                Icon(Icons.Filled.Add, contentDescription = "新建规则")
-            }
         },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {

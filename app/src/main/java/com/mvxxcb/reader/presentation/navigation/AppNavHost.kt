@@ -9,12 +9,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +38,8 @@ import com.mvxxcb.reader.di.AppContainer
 import com.mvxxcb.reader.ui.bookdetail.BookDetailScreen
 import com.mvxxcb.reader.ui.catalog.CatalogScreen
 import com.mvxxcb.reader.ui.crawl.CrawlCenterScreen
+import com.mvxxcb.reader.ui.diagnostics.DiagnosticsScreen
+import com.mvxxcb.reader.ui.manage.ManageScreen
 import com.mvxxcb.reader.ui.importing.ImportScreen
 import com.mvxxcb.reader.ui.reader.ReaderScreen
 import com.mvxxcb.reader.ui.rules.RuleEditScreen
@@ -50,9 +56,11 @@ private data class TopTab(
     val unselectedIcon: ImageVector,
 )
 
+// 2.4：底导航四 Tab（书架/发现/管理/我的）。图标规范：平时 Outlined，选中 Filled。
 private val TOP_TABS = listOf(
     TopTab(Routes.SHELF, "书架", Icons.Filled.AutoStories, Icons.Outlined.AutoStories),
-    TopTab(Routes.DISCOVER, "发现·导入", Icons.Filled.Explore, Icons.Outlined.Explore),
+    TopTab(Routes.DISCOVER, "发现", Icons.Filled.Explore, Icons.Outlined.Explore),
+    TopTab(Routes.MANAGE, "管理", Icons.Filled.Tune, Icons.Outlined.Tune),
     TopTab(Routes.MINE, "我的", Icons.Filled.Person, Icons.Outlined.Person),
 )
 
@@ -71,11 +79,22 @@ fun AppNavHost(
         modifier = modifier,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                // 2.4：编辑式底栏——无胶囊指示器，选中态 = 图标/文字转主色 + 顶沿 2dp 色标
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = androidx.compose.ui.unit.Dp.Unspecified,
+                ) {
                     TOP_TABS.forEach { tab ->
                         val selected = currentRoute == tab.route
                         NavigationBarItem(
                             selected = selected,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            ),
                             onClick = {
                                 navController.navigate(tab.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -123,12 +142,22 @@ fun AppNavHost(
                 )
             }
 
+            composable(Routes.MANAGE) {
+                ManageScreen(
+                    container = container,
+                    onOpenCrawlCenter = { navController.navigate(Routes.CRAWL_CENTER) },
+                    onOpenRules = { navController.navigate(Routes.RULES) },
+                    onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
+                )
+            }
+
             composable(Routes.MINE) {
                 SettingsScreen(
                     container = container,
                     onOpenReaderSettings = { navController.navigate(Routes.READER_SETTINGS) },
                     onOpenRuleManager = { navController.navigate(Routes.RULES) },
                     onOpenCrawlCenter = { navController.navigate(Routes.CRAWL_CENTER) },
+                    onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
                 )
             }
 
@@ -217,6 +246,10 @@ fun AppNavHost(
 
             composable(Routes.READER_SETTINGS) {
                 ReaderSettingsScreen(container = container, onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.DIAGNOSTICS) {
+                DiagnosticsScreen(container = container, onBack = { navController.popBackStack() })
             }
 
             composable(Routes.RULES) {

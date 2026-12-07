@@ -1,11 +1,8 @@
 package com.mvxxcb.reader.ui.settings
 
-// WP-U（04 §4）：我的（设置入口）。应用明暗三态 + Android 12+ 动态取色（接 AppPreferences）；
-// 阅读设置 / 规则管理入口。真实 UiState。
-// 2.0 WP-DIAG：新增【反馈数据】入口（一键生成诊断反馈文件 → 系统分享面板 + 路径提示）。
+// WP-U（04 §4）：我的。应用明暗三态（接 AppPreferences）；阅读设置 / 采集中心 / 规则管理 /
+// 诊断反馈入口。真实 UiState。2.4 外壳：PageHeader + 分组条目（无卡片墙）。
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,83 +13,53 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mvxxcb.reader.R
-import com.mvxxcb.reader.common.result.AppResult
 import com.mvxxcb.reader.di.AppContainer
-import com.mvxxcb.reader.domain.error.ReaderError
 import com.mvxxcb.reader.domain.model.ThemeMode
 import com.mvxxcb.reader.presentation.settings.AppSettingsViewModel
-import com.mvxxcb.reader.ui.components.ErrorText
-import com.mvxxcb.reader.ui.components.EyebrowLabel
 import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.MenuGroup
+import com.mvxxcb.reader.ui.components.MenuRow
+import com.mvxxcb.reader.ui.components.PageHeader
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     container: AppContainer,
     onOpenReaderSettings: () -> Unit,
     onOpenRuleManager: () -> Unit,
     onOpenCrawlCenter: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val viewModel: AppSettingsViewModel = viewModel(factory = AppSettingsViewModel.factory(container))
     val state by viewModel.uiState.collectAsState()
-    val isDynamicColorSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-
-    // —— 2.0 WP-DIAG：反馈数据生成本页局部状态 ——
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var generatingFeedback by remember { mutableStateOf(false) }
-    var feedbackError by remember { mutableStateOf<ReaderError?>(null) }
 
-    // WP-INS（07 §6.2）：AdaptiveScaffold 接入（"采集中心"入口属 2.0 WP-L，本页仅做 insets 适配）
     WindowAdaptiveLayout(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = { TopAppBar(title = { Text("我的") }) },
     ) { padding ->
         if (state.isLoading) {
             LoadingState(modifier = Modifier.padding(padding))
@@ -107,9 +74,13 @@ fun SettingsScreen(
                 .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.screenV),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
         ) {
-            // —— 外观 ——（Editorial：栏目眉题 + 细线，不用大卡片）
-            Column(modifier = Modifier.fillMaxWidth()) {
-                EyebrowLabel("外观")
+            PageHeader(
+                kicker = "个人设置",
+                title = "我的",
+            )
+
+            // —— 外观 ——（品牌色谱说明 + 单选行；2.3 起动态取色不再覆盖调色板）
+            MenuGroup(header = "外观") {
                 Spacer(Modifier.height(MaterialTheme.spacing.xs))
                 ThemeMode.entries.forEach { mode ->
                     Row(
@@ -133,170 +104,46 @@ fun SettingsScreen(
                         )
                     }
                 }
-                if (isDynamicColorSupported) {
-                    // 2.3：品牌色彩体系为唯一真源（动态取色仅保留偏好开关的兼容提示，不再覆盖调色板）
-                    Spacer(Modifier.height(MaterialTheme.spacing.xs))
-                    Text(
-                        text = "简阅使用固定品牌色谱 · 纸白与墨色随外观切换",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "简阅使用固定品牌色谱 · 纸白与墨色随外观切换",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(MaterialTheme.spacing.sm))
-                Hairline()
             }
 
-            // —— 入口 ——
-            // 2.0 WP-L（07 §6.2）：采集任务管理入口
-            SettingsEntry(icon = Icons.Filled.CloudDownload, title = "采集中心", subtitle = "整本下载任务：进度/暂停/重试/TXT 导出") {
-                onOpenCrawlCenter()
-            }
-            SettingsEntry(icon = Icons.AutoMirrored.Filled.MenuBook, title = "阅读设置", subtitle = "字体/主题/翻页模式/亮度") {
-                onOpenReaderSettings()
-            }
-            SettingsEntry(icon = Icons.Filled.Rule, title = "规则管理", subtitle = "站点解析规则：新建/编辑/导入导出") {
-                onOpenRuleManager()
-            }
-
-            // —— 2.0 WP-DIAG：反馈数据（一键生成 + 分享） ——
-            FeedbackEntry(
-                generating = generatingFeedback,
-                error = feedbackError,
-                onClick = {
-                    feedbackError = null
-                    scope.launch {
-                        generatingFeedback = true
-                        val result = container.diagnosticsService.generateFeedback()
-                        generatingFeedback = false
-                        when (result) {
-                            is AppResult.Success -> {
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    result.value,
-                                )
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                try {
-                                    context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.feedback_share_chooser)),
-                                    )
-                                } catch (e: ActivityNotFoundException) {
-                                    // 无分享目标（极简 ROM）：路径 Snackbar 已提示，可手动取文件
-                                }
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.feedback_generated_path, result.value.absolutePath),
-                                )
-                            }
-
-                            is AppResult.Failure -> feedbackError = result.error
-                        }
-                    }
-                },
-            )
-        }
-    }
-}
-
-/**
- * 2.0 WP-DIAG：反馈数据入口（生成中置 loading；失败行内 ErrorText）。
- * 反馈文件经 FileProvider 分享（ACTION_SEND text/plain EXTRA_STREAM），
- * 路径提示走 Snackbar（生成即保留在 filesDir/feedback/，支持手动提交历史文件）。
- */
-@Composable
-private fun FeedbackEntry(
-    generating: Boolean,
-    error: ReaderError?,
-    onClick: () -> Unit,
-) {
-    // Editorial：条目式（细线分隔），与其它入口同一视觉语言
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = MaterialTheme.spacing.touchTarget)
-                .clickable(enabled = !generating, onClick = onClick)
-                .padding(vertical = MaterialTheme.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Filled.BugReport,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(MaterialTheme.spacing.iconMd),
-            )
-            Spacer(Modifier.width(MaterialTheme.spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_feedback_title), style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.settings_feedback_subtitle),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // —— 阅读 ——
+            MenuGroup(header = "阅读") {
+                MenuRow(
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    title = "阅读设置",
+                    subtitle = "字体 / 主题 / 翻页模式 / 亮度",
+                    onClick = onOpenReaderSettings,
                 )
             }
-            if (generating) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
+
+            // —— 工具 ——
+            MenuGroup(header = "工具") {
+                MenuRow(
+                    icon = Icons.Outlined.CloudDownload,
+                    title = "采集中心",
+                    subtitle = "整本下载任务：进度 / 暂停 / 重试 / TXT 导出",
+                    onClick = onOpenCrawlCenter,
+                )
+                MenuRow(
+                    icon = Icons.Outlined.Rule,
+                    title = "站点规则管理",
+                    subtitle = "站点解析规则：新建 / 编辑 / 导入导出",
+                    onClick = onOpenRuleManager,
+                )
+                MenuRow(
+                    icon = Icons.Outlined.BugReport,
+                    title = "诊断与反馈",
+                    subtitle = "一键生成诊断文件（设备 / 数据库 / 任务 / 日志）",
+                    onClick = onOpenDiagnostics,
                 )
             }
         }
-        if (generating) {
-            Text(
-                stringResource(R.string.feedback_generating),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (error != null) {
-            ErrorText(error = error)
-        }
-        Hairline()
-    }
-}
-
-@Composable
-private fun SettingsEntry(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    // Editorial：条目式入口（细线分隔、无卡片），标题衬线
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = MaterialTheme.spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(MaterialTheme.spacing.iconMd),
-            )
-            Spacer(Modifier.width(MaterialTheme.spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                "›",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        com.mvxxcb.reader.ui.components.Hairline()
     }
 }

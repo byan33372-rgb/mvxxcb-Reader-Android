@@ -55,7 +55,10 @@ fun EmptyState(
             )
         }
         if (actionText != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionText) }
+            com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                text = actionText,
+                onClick = onAction,
+            )
         }
     }
 }

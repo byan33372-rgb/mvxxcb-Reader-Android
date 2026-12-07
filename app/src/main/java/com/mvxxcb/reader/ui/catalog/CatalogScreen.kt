@@ -64,7 +64,11 @@ import com.mvxxcb.reader.presentation.catalog.CatalogSort
 import com.mvxxcb.reader.presentation.catalog.CatalogViewModel
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SwapVert
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -130,31 +134,22 @@ fun CatalogScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            state.bookTitle.ifEmpty { "目录" },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "共 ${state.totalCount} 章" + (state.lastCatalogUpdatedAt?.let {
-                                " · 更新于 " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(it))
-                            } ?: ""),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
+            PageBar(
+                title = state.bookTitle.ifEmpty { "目录" },
+                onBack = onBack,
                 actions = {
+                    Text(
+                        "共 ${state.totalCount} 章" + (state.lastCatalogUpdatedAt?.let {
+                            " · 更新于 " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(it))
+                        } ?: ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 150.dp),
+                    )
                     IconButton(onClick = { viewModel.toggleSort() }) {
-                        Icon(Icons.Filled.SwapVert, contentDescription = if (state.sort == CatalogSort.ASC) "切换倒序" else "切换正序")
+                        Icon(Icons.Outlined.SwapVert, contentDescription = if (state.sort == CatalogSort.ASC) "切换倒序" else "切换正序")
                     }
                     IconButton(
                         onClick = {
@@ -169,7 +164,7 @@ fun CatalogScreen(
                         if (state.isRefreshing) {
                             CircularProgressIndicator(modifier = Modifier.size(MaterialTheme.spacing.iconMd))
                         } else {
-                            Icon(Icons.Filled.Refresh, contentDescription = "更新目录")
+                            Icon(Icons.Outlined.Refresh, contentDescription = "更新目录")
                         }
                     }
                 },

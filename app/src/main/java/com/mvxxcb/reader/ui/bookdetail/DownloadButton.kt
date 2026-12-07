@@ -189,7 +189,8 @@ fun BookDownloadSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(
+                    com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                        text = "更新目录",
                         onClick = {
                             scope.launch {
                                 when (val result = container.readingService.refreshCatalog(bookId)) {
@@ -198,11 +199,14 @@ fun BookDownloadSection(
                                 }
                             }
                         },
-                    ) { Text("更新目录") }
+                    )
                 }
 
                 else -> {
-                    Button(onClick = { confirmDownload = true }) { Text("下载整本小说") }
+                    com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                        text = "下载整本小说",
+                        onClick = { confirmDownload = true },
+                    )
                     Text(
                         text = "共 $totalChapters 章，逐章抓取并生成 TXT；期间可暂停/继续",
                         style = MaterialTheme.typography.bodySmall,
@@ -213,7 +217,10 @@ fun BookDownloadSection(
 
             if (actionError != null) {
                 ErrorText(error = actionError!!)
-                TextButton(onClick = { actionError = null }) { Text("知道了") }
+                com.mvxxcb.reader.ui.components.ArchiveTextAction(
+                    text = "知道了",
+                    onClick = { actionError = null },
+                )
             }
     }
 
@@ -258,7 +265,7 @@ private fun ActiveTaskView(
     )
     task.currentChapterTitle?.takeIf { it.isNotBlank() }?.let { title ->
         Text(
-            text = "当前：第${task.currentChapterIndex + 1}章 $title",
+            text = "当前：$title",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -268,10 +275,10 @@ private fun ActiveTaskView(
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
         // K9：WAITING/RUNNING→CANCELLED 合法；PAUSED→CANCELLED 非法，暂停态只提供「继续」
         if (task.state == CrawlState.RUNNING || task.state == CrawlState.WAITING) {
-            OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onCancel) { Text("取消下载") }
+            com.mvxxcb.reader.ui.components.ArchiveOutlineButton(text = "取消下载", onClick = onCancel)
         }
         if (task.state == CrawlState.PAUSED) {
-            Button(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onResume) { Text("继续下载") }
+            com.mvxxcb.reader.ui.components.ArchivePrimaryButton(text = "继续下载", onClick = onResume)
         }
     }
 }
@@ -298,9 +305,9 @@ private fun TerminalTaskView(
     )
     TxtStateRow(localBook)
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onExport, enabled = !isExporting) { Text("导出 TXT") }
-        OutlinedButton(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), onClick = onRedownload) { Text("重新下载") }
-        TextButton(onClick = onOpenCrawlCenter) { Text("采集中心") }
+        com.mvxxcb.reader.ui.components.ArchiveOutlineButton(text = "导出 TXT", onClick = onExport, enabled = !isExporting)
+        com.mvxxcb.reader.ui.components.ArchiveOutlineButton(text = "重新下载", onClick = onRedownload)
+        com.mvxxcb.reader.ui.components.ArchiveTextAction(text = "采集中心", onClick = onOpenCrawlCenter)
     }
 }
 
@@ -322,22 +329,16 @@ private fun FailedTaskView(
     TxtStateRow(localBook)
     // 2.2（Apple 风格）：两行排布，避免窄屏把「采集中心」挤成折行
     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        Button(
-            onClick = onRetryFailures,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-        ) { Text("重试失败章") }
+        com.mvxxcb.reader.ui.components.ArchivePrimaryButton(text = "重试失败章", onClick = onRetryFailures)
         if (localBook != null) {
-            OutlinedButton(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                text = "导出 TXT",
                 onClick = onExport,
                 enabled = !isExporting,
-            ) { Text("导出 TXT") }
+            )
         }
     }
-    TextButton(
-        onClick = onOpenCrawlCenter,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-    ) { Text("打开采集中心") }
+    com.mvxxcb.reader.ui.components.ArchiveTextAction(text = "打开采集中心", onClick = onOpenCrawlCenter)
 }
 
 @Composable

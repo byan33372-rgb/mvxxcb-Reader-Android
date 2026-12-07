@@ -58,6 +58,7 @@ import com.mvxxcb.reader.ui.components.ArchiveTextTab
 import com.mvxxcb.reader.ui.components.EyebrowLabel
 import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
 
@@ -78,14 +79,7 @@ fun ReaderSettingsScreen(
     WindowAdaptiveLayout(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("阅读设置") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
+            PageBar(title = "阅读设置", onBack = onBack)
         },
     ) { padding ->
         if (state.isLoading) {

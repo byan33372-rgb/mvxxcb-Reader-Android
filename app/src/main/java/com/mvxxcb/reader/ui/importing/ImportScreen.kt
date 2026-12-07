@@ -3,8 +3,8 @@ package com.mvxxcb.reader.ui.importing
 // WP-U（04 §4）：发现·导入。真实 UiState；输入 + 显式粘贴按钮（禁止后台读剪贴板）；
 // 系统分享进入（onSharedText）；ImportPhase 进度；结果预览含空字段如实展示；
 // 低置信度警示；错误 + 恢复按钮（RETRY / EDIT_RULE / READ_AS_TEMPORARY）；mergedExistingBookId 提示。
+// 2.4 外壳：PageHeader + StatusStripe（识别/进度/警示统一语汇）+ 预览分组（字排封面），去掉卡片墙。
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,26 +18,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,12 +51,20 @@ import com.mvxxcb.reader.domain.service.ImportPhase
 import com.mvxxcb.reader.domain.service.RecoveryAction
 import com.mvxxcb.reader.presentation.importing.ImportEvent
 import com.mvxxcb.reader.presentation.importing.ImportViewModel
+import com.mvxxcb.reader.ui.components.ArchiveOutlineButton
+import com.mvxxcb.reader.ui.components.ArchivePrimaryButton
+import com.mvxxcb.reader.ui.components.ArchiveTextAction
 import com.mvxxcb.reader.ui.components.ErrorBanner
+import com.mvxxcb.reader.ui.components.Hairline
 import com.mvxxcb.reader.ui.components.InlineLoadingBar
+import com.mvxxcb.reader.ui.components.MenuGroup
+import com.mvxxcb.reader.ui.components.PageHeader
+import com.mvxxcb.reader.ui.components.StatusStripe
+import com.mvxxcb.reader.ui.components.StripeTone
+import com.mvxxcb.reader.ui.components.TypographicCover
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
-import java.net.URI
-import com.mvxxcb.reader.ui.theme.extendedColors
 import com.mvxxcb.reader.ui.theme.spacing
+import java.net.URI
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -84,11 +84,7 @@ fun ImportScreen(
         if (!initialSharedText.isNullOrBlank()) viewModel.onSharedText(initialSharedText)
     }
 
-    // WP-INS（07 §6.2）：AdaptiveScaffold + imePadding（软键盘顶起输入框；scaffold 已排除 ime，无重复 insets）
-    WindowAdaptiveLayout(
-        modifier = modifier,
-        topBar = { TopAppBar(title = { Text("发现·导入") }) },
-    ) { padding ->
+    WindowAdaptiveLayout(modifier = modifier) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,18 +94,18 @@ fun ImportScreen(
                 .padding(horizontal = MaterialTheme.spacing.screenH, vertical = MaterialTheme.spacing.screenV),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
         ) {
-            // —— 输入区 ——（Editorial：衬线标题 + 下划线输入 + 赭棕主操作）
-            Text(
-                text = "导入小说",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+            PageHeader(
+                kicker = "书房入口",
+                title = "发现",
             )
+
+            // —— 输入区 ——（下划线输入 + 主/次操作分层）
             Text(
-                text = "粘贴书籍详情页 / 目录页 / 章节页链接",
-                style = MaterialTheme.typography.labelSmall,
+                text = "粘贴书籍详情页 / 目录页 / 章节页链接，或导入 TXT",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            androidx.compose.material3.TextField(
+            TextField(
                 value = state.inputText,
                 onValueChange = viewModel::onInputChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -121,26 +117,27 @@ fun ImportScreen(
                     unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                     focusedIndicatorColor = MaterialTheme.colorScheme.primary,
                     unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary,
                 ),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                ArchiveOutlineButton(
                     text = "粘贴",
                     onClick = { viewModel.readClipboard() },
                 )
-                com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                ArchivePrimaryButton(
                     text = if (state.phase == ImportPhase.IDLE) "开始解析" else "重新解析",
                     onClick = { viewModel.submit() },
                     enabled = state.inputText.isNotBlank(),
                 )
                 if (state.phase != ImportPhase.IDLE && state.phase != ImportPhase.SUCCESS && state.phase != ImportPhase.FAILED) {
-                    com.mvxxcb.reader.ui.components.ArchiveTextAction(
+                    ArchiveTextAction(
                         text = "取消",
                         onClick = { viewModel.cancel() },
                     )
                 }
                 if (state.inputText.isNotEmpty()) {
-                    com.mvxxcb.reader.ui.components.ArchiveTextAction(
+                    ArchiveTextAction(
                         text = "清空",
                         onClick = { viewModel.clearInput() },
                     )
@@ -149,13 +146,16 @@ fun ImportScreen(
 
             // 剪贴板建议（显式触发后出现）
             state.clipboardSuggestion?.let { suggestion ->
-                AssistChip(
-                    onClick = { viewModel.acceptClipboardSuggestion() },
-                    label = { Text("检测到链接：${suggestion.take(48)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                StatusStripe(
+                    tone = StripeTone.INFO,
+                    title = "检测到链接：${suggestion.take(48)}${if (suggestion.length > 48) "…" else ""}",
+                    icon = Icons.Outlined.Info,
+                    actionText = "使用",
+                    onAction = { viewModel.acceptClipboardSuggestion() },
                 )
             }
 
-            // —— 进度区 ——
+            // —— 进度区 ——（进行中独立语汇）
             when (state.phase) {
                 ImportPhase.CLASSIFYING -> InlineLoadingBar(text = "正在识别网址类型…")
                 ImportPhase.PARSING_DETAIL -> InlineLoadingBar(text = "正在解析书籍详情…")
@@ -167,84 +167,51 @@ fun ImportScreen(
 
             // —— 分类结果 ——
             state.classification?.let { classification ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(MaterialTheme.spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
-                    ) {
-                        Text(
-                            "网址类型：${kindLabel(classification.kind)}（置信度：${confidenceLabel(classification.confidence)}）",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (classification.matchedRuleId != null) {
-                            Text(
-                                "命中规则：${classification.matchedRuleId}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (classification.notes.isNotEmpty()) {
-                            Text(
-                                classification.notes.joinToString("\n"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                MenuGroup(header = "识别结果") {
+                    Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                    InfoLine(
+                        label = "网址类型",
+                        value = kindLabel(classification.kind),
+                        extra = "置信度：${confidenceLabel(classification.confidence)}",
+                    )
+                    classification.matchedRuleId?.let { ruleId ->
+                        InfoLine(label = "命中规则", value = ruleId)
                     }
+                    classification.notes.forEach { note ->
+                        InfoLine(label = "备注", value = note)
+                    }
+                    Spacer(Modifier.height(MaterialTheme.spacing.sm))
                 }
             }
 
-            // —— 低置信度警示 ——（2.1 视觉：warning 语义色 token，替代 tertiary 复用）
+            // —— 低置信度警示 ——
             if (state.confidenceWarning) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.extendedColors.warningContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(MaterialTheme.spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.extendedColors.onWarningContainer,
-                        )
-                        Spacer(Modifier.width(MaterialTheme.spacing.sm))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "识别结果可信度较低，字段可能不完整",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.extendedColors.onWarningContainer,
-                            )
-                            TextButton(onClick = {
-                                val domain = state.classification?.normalizedUrl?.let { hostOf(it) }
-                                onOpenRules(domain)
-                            }) { Text("编辑规则") }
-                        }
-                    }
-                }
+                StatusStripe(
+                    tone = StripeTone.WARNING,
+                    title = "识别结果可信度较低，字段可能不完整",
+                    icon = Icons.Outlined.Warning,
+                    actionText = "编辑规则",
+                    onAction = {
+                        val domain = state.classification?.normalizedUrl?.let { hostOf(it) }
+                        onOpenRules(domain)
+                    },
+                )
             }
 
             // —— 结果预览（含空字段如实展示；禁止伪造） ——
             state.detail?.let { detail ->
-                ResultPreviewCard(detail = detail, catalogSize = state.catalogSize)
+                ResultPreview(detail = detail, catalogSize = state.catalogSize)
             }
 
             // —— mergedExistingBookId 提示 ——
             if (state.mergedExistingBookId != null) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(MaterialTheme.spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("书架中已有此书（按网址去重合并）", style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Button(onClick = { viewModel.openExistingBook() }) { Text("打开") }
-                    }
-                }
+                StatusStripe(
+                    tone = StripeTone.SUCCESS,
+                    title = "书架中已有此书（按网址去重合并）",
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    actionText = "打开",
+                    onAction = { viewModel.openExistingBook() },
+                )
             }
 
             // —— 错误 + 恢复按钮（契约 02 §10） ——
@@ -261,13 +228,16 @@ fun ImportScreen(
                 // 2.1（M1）：FlowRow —— 恢复按钮多时换行，不再横向溢出
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                     if (recovery.contains(RecoveryAction.EDIT_RULE)) {
-                        OutlinedButton(onClick = {
-                            val domain = state.classification?.normalizedUrl?.let { hostOf(it) }
-                            onOpenRules(domain)
-                        }) { Text("编辑规则") }
+                        ArchiveOutlineButton(
+                            text = "编辑规则",
+                            onClick = {
+                                val domain = state.classification?.normalizedUrl?.let { hostOf(it) }
+                                onOpenRules(domain)
+                            },
+                        )
                     }
                     if (recovery.contains(RecoveryAction.READ_AS_TEMPORARY)) {
-                        OutlinedButton(onClick = { viewModel.readAsTemporary() }) { Text("临时阅读") }
+                        ArchiveOutlineButton(text = "临时阅读", onClick = { viewModel.readAsTemporary() })
                     }
                     // OPEN_CATALOG_IF_EXISTS：失败结果未携带 bookId，无法定位目录 —— 一期不渲染，
                     // 由「书架已有此书」提示兜底（详见汇报偏差项）。
@@ -288,59 +258,74 @@ fun ImportScreen(
     }
 }
 
+/** 「标签 + 值」信息行（识别结果/备注；非交互） */
 @Composable
-private fun ResultPreviewCard(detail: ParsedBookDetail, catalogSize: Int?) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(MaterialTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
-        ) {
-            Text("解析结果预览", style = MaterialTheme.typography.titleMedium)
-            Row {
-                // 2.1 视觉：无封面占位与书架/详情一致（surfaceVariant 底色 + 书本图标 + small 圆角）
-                Box(
-                    modifier = Modifier
-                        .width(72.dp)
-                        .aspectRatio(0.72f)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (detail.coverUrl.isNullOrBlank()) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.MenuBook,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                "无封面",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        AsyncImage(
-                            model = detail.coverUrl,
-                            contentDescription = "封面",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(MaterialTheme.spacing.md))
-                Column(modifier = Modifier.weight(1f)) {
-                    PreviewField("书名", detail.title, lowConfidence = detail.fieldConfidence[DetailField.TITLE] == Confidence.LOW)
-                    PreviewField("作者", detail.author, lowConfidence = detail.fieldConfidence[DetailField.AUTHOR] == Confidence.LOW)
-                    PreviewField("简介", detail.description, lowConfidence = detail.fieldConfidence[DetailField.DESCRIPTION] == Confidence.LOW)
-                    Text(
-                        text = catalogSize?.let { "目录：${it}章" } ?: "目录：未解析",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun InfoLine(label: String, value: String?, extra: String? = null) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(64.dp),
+        )
+        Text(
+            text = value ?: "—",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        extra?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultPreview(detail: ParsedBookDetail, catalogSize: Int?) {
+    MenuGroup(header = "解析结果预览") {
+        Spacer(Modifier.height(MaterialTheme.spacing.xs))
+        Row {
+            // 字排封面（与书架/详情同一规则）或真实封面
+            Box(
+                modifier = Modifier
+                    .width(84.dp)
+                    .aspectRatio(0.72f)
+                    .clip(MaterialTheme.shapes.small),
+            ) {
+                if (detail.coverUrl.isNullOrBlank()) {
+                    TypographicCover(
+                        title = detail.title ?: "",
+                        author = detail.author,
+                        compact = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    AsyncImage(
+                        model = detail.coverUrl,
+                        contentDescription = "封面",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
+            Spacer(Modifier.width(MaterialTheme.spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                PreviewField("书名", detail.title, lowConfidence = detail.fieldConfidence[DetailField.TITLE] == Confidence.LOW)
+                PreviewField("作者", detail.author, lowConfidence = detail.fieldConfidence[DetailField.AUTHOR] == Confidence.LOW)
+                PreviewField("简介", detail.description, lowConfidence = detail.fieldConfidence[DetailField.DESCRIPTION] == Confidence.LOW)
+                Text(
+                    text = catalogSize?.let { "目录：${it}章" } ?: "目录：未解析",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        Spacer(Modifier.height(MaterialTheme.spacing.sm))
+        Hairline()
     }
 }
 

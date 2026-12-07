@@ -5,6 +5,7 @@ object Routes {
     // 顶部 Tab（顶层目的地）
     const val SHELF = "shelf"                       // 书架
     const val DISCOVER = "discover"                 // 发现·导入
+    const val MANAGE = "manage"                     // 管理（2.4 外壳：采集/规则/诊断工具箱）
     const val MINE = "mine"                         // 我的（设置入口/阅读历史入口）
     const val BOOK_DETAIL = "book/{bookId}"
     const val CATALOG = "book/{bookId}/catalog?focusChapterId={focusChapterId}"
@@ -14,6 +15,7 @@ object Routes {
     const val RULES = "settings/rules"
     const val RULE_EDIT = "settings/rules/edit?domain={domain}"    // domain 为空 = 新建
     const val CRAWL_CENTER = "crawl"                               // 采集任务管理（契约 v1.1 K13；入口：我的+书详情）
+    const val DIAGNOSTICS = "diagnostics"                          // 诊断与反馈（2.4 外壳）
     fun bookDetail(bookId: Long) = "book/$bookId"
     fun catalog(bookId: Long, focusChapterId: Long? = null) =
         "book/$bookId/catalog" + (focusChapterId?.let { "?focusChapterId=$it" } ?: "")

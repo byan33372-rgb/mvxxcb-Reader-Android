@@ -21,10 +21,11 @@ class NavigationSmokeTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun bottomNavigation_showsThreeTabs_andSwitches() {
-        // 骨架断言占位：三 Tab 存在并可切换（真机联调后启用）
+    fun bottomNavigation_showsFourTabs_andSwitches() {
+        // 骨架断言占位：四 Tab 存在并可切换（2.4 外壳；真机联调后启用）
         composeRule.onNodeWithText("书架").assertExists()
-        composeRule.onNodeWithText("发现·导入").assertExists()
+        composeRule.onNodeWithText("发现").assertExists()
+        composeRule.onNodeWithText("管理").assertExists()
         composeRule.onNodeWithText("我的").assertExists()
     }
 }

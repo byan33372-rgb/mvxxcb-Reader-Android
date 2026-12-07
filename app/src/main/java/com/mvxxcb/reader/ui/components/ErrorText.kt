@@ -159,15 +159,19 @@ fun ErrorBanner(
             modifier = Modifier.weight(1f),
         )
         if (secondaryText != null && onSecondary != null) {
-            OutlinedButton(onClick = onSecondary) { Text(secondaryText) }
+            com.mvxxcb.reader.ui.components.ArchiveOutlineButton(text = secondaryText, onClick = onSecondary)
         }
         if (onRetry != null) {
-            Button(onClick = onRetry) {
-                Text(stringResource(R.string.action_retry))
-            }
+            com.mvxxcb.reader.ui.components.ArchivePrimaryButton(
+                text = stringResource(R.string.action_retry),
+                onClick = onRetry,
+            )
         }
         if (onDismiss != null) {
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_back)) }
+            com.mvxxcb.reader.ui.components.ArchiveOutlineButton(
+                text = stringResource(R.string.action_back),
+                onClick = onDismiss,
+            )
         }
     }
 }

@@ -58,6 +58,7 @@ import com.mvxxcb.reader.ui.components.ArchiveTextAction
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.extendedColors
 import com.mvxxcb.reader.ui.theme.spacing
@@ -85,14 +86,7 @@ fun CrawlCenterScreen(
     WindowAdaptiveLayout(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("采集中心") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
+            PageBar(title = "采集中心", onBack = onBack)
         },
     ) { padding ->
         // scaffoldPadding 在容器层消费一次；列表/横幅不再重复取 insets（07 §6.1.3 禁重复 insets）

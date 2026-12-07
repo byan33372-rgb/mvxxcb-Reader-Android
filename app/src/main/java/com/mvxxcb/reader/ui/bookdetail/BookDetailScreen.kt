@@ -56,7 +56,10 @@ import com.mvxxcb.reader.presentation.bookdetail.BookDetailViewModel
 import com.mvxxcb.reader.ui.components.ConfirmDialog
 import com.mvxxcb.reader.ui.components.EmptyState
 import com.mvxxcb.reader.ui.components.ErrorBanner
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Refresh
 import com.mvxxcb.reader.ui.components.LoadingState
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
 
@@ -101,20 +104,15 @@ fun BookDetailScreen(
     WindowAdaptiveLayout(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                // 2.3：书名已在页头作为主角，顶栏不再重复长书名
-                title = { Text("书籍详情") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
+            PageBar(
+                title = "书籍详情",
+                onBack = onBack,
                 actions = {
                     IconButton(onClick = { viewModel.refreshDetail() }, enabled = !state.isRefreshing) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "重新解析详情")
+                        Icon(Icons.Outlined.Refresh, contentDescription = "重新解析详情")
                     }
                     IconButton(onClick = { showDeleteConfirm = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "删除")
+                        Icon(Icons.Outlined.Delete, contentDescription = "删除")
                     }
                 },
             )

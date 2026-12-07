@@ -41,6 +41,7 @@ import com.mvxxcb.reader.presentation.rules.RuleManagerEvent
 import com.mvxxcb.reader.presentation.rules.RuleManagerViewModel
 import com.mvxxcb.reader.presentation.rules.SourceRuleDraft
 import com.mvxxcb.reader.ui.components.ErrorBanner
+import com.mvxxcb.reader.ui.components.PageBar
 import com.mvxxcb.reader.ui.components.WindowAdaptiveLayout
 import com.mvxxcb.reader.ui.theme.spacing
 
@@ -72,15 +73,11 @@ fun RuleEditScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text(if (state.editingDraft?.ruleId == null) "新建规则" else "编辑规则") },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        viewModel.cancelEdit()
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
+            PageBar(
+                title = if (state.editingDraft?.ruleId == null) "新建规则" else "编辑规则",
+                onBack = {
+                    viewModel.cancelEdit()
+                    onBack()
                 },
             )
         },

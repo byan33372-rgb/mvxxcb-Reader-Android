@@ -31,6 +31,8 @@ class UrlSecurityValidatorImplTest {
             "pub.test" to listOf("8.8.8.8"),
             "mixed.test" to listOf("8.8.8.8", "10.0.0.1"),   // 多 A 记录：一公一私（rebinding 形态）
             "nxd.test" to emptyList<String>(),               // 解析为空
+            // 代理 fake-IP 形态：真实站点域名经 Clash/Surge DNS 映射到 198.18/15
+            "www.shangshuxs.com" to listOf("198.18.7.7"),
         ),
     )
 
@@ -78,7 +80,10 @@ class UrlSecurityValidatorImplTest {
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://192.0.2.1/"))        // TEST-NET-1
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://198.51.100.7/"))     // TEST-NET-2
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://203.0.113.9/"))      // TEST-NET-3
-        assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://198.18.0.1/"))       // 基准测试段
+        // 198.18.0.0/15 是 Clash/Surge 等代理 fake-IP 默认段：必须放行，否则代理环境下全网被误拦
+        assertAllowed("http://198.18.0.1/")
+        assertAllowed("http://198.19.255.255/")
+        assertAllowed("https://www.shangshuxs.com/10020553/16791022.html")
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://224.0.0.1/"))        // 组播
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://240.0.0.1/"))        // 240/4
         assertEquals(BlockedReason.RESERVED_ADDRESS, blockedReason("http://255.255.255.255/"))  // 广播

@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
@@ -287,6 +288,7 @@ fun ReaderScreen(
             visible = state.toolbarVisible,
             bookTitle = state.bookTitle,
             chapterTitle = state.chapterTitle,
+            theme = theme,
             onBack = onBack,
             onToggleBookmarkSheet = { showBookmarkSheet = true },
         )
@@ -295,6 +297,7 @@ fun ReaderScreen(
                 visible = state.toolbarVisible,
                 progressText = "本章 ${(state.inChapterFraction * 100).toInt()}% · 全书 " +
                     "${"%.1f".format(state.overallProgress)}%",
+                theme = theme,
                 hasPrevious = state.hasPrevious,
                 hasNext = state.hasNext,
                 isPrefetchingNext = state.isPrefetchingNext,
@@ -360,9 +363,11 @@ fun ReaderScreen(
         }
     }
 
-    // —— 沉浸全屏：工具栏隐藏时收起系统栏 ——
+    // —— 沉浸全屏：工具栏隐藏时收起系统栏；展开时系统栏图标明暗跟随「阅读主题」（2.4.2） ——
     val view = LocalView.current
-    DisposableEffect(activity, view, state.toolbarVisible) {
+    // 离开阅读器时恢复 App 主题口径的状态栏图标（阅读器内可能是米色纸面 + 深色图标）
+    val appUiDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    DisposableEffect(activity, view, state.toolbarVisible, theme.isDark) {
         val window = activity?.window
         val controller = if (window != null) {
             WindowCompat.getInsetsController(window, view)
@@ -373,6 +378,8 @@ fun ReaderScreen(
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (controller != null) {
             if (state.toolbarVisible) {
+                controller.isAppearanceLightStatusBars = !theme.isDark
+                controller.isAppearanceLightNavigationBars = !theme.isDark
                 controller.show(WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -383,11 +390,13 @@ fun ReaderScreen(
 
     // —— 退出恢复安全区（07 §6.2 新增）：离开阅读器（含返回/切页/Activity 重建）时强制 show(systemBars)，防卡沉浸 ——
     // 独立于上方 toolbarVisible 驱动的 effect，避免显隐切换时 show→hide 闪烁。
-    DisposableEffect(activity, view) {
+    DisposableEffect(activity, view, appUiDark) {
         onDispose {
             activity?.window?.let { window ->
-                WindowCompat.getInsetsController(window, view)
-                    .show(WindowInsetsCompat.Type.systemBars())
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !appUiDark
+                controller.isAppearanceLightNavigationBars = !appUiDark
+                controller.show(WindowInsetsCompat.Type.systemBars())
             }
         }
     }

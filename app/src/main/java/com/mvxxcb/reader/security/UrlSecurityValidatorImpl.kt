@@ -349,7 +349,9 @@ internal object AddressGuard {
             u0 == 192 && u1 == 0 -> BlockedReason.RESERVED_ADDRESS             // 192.0.0/24 与 192.0.2/24 TEST-NET-1
             u0 == 198 && u1 == 51 -> BlockedReason.RESERVED_ADDRESS            // 198.51.100/24 TEST-NET-2
             u0 == 203 && u1 == 0 -> BlockedReason.RESERVED_ADDRESS             // 203.0.113/24 TEST-NET-3
-            u0 == 198 && u1 in 18..19 -> BlockedReason.RESERVED_ADDRESS        // 198.18/15 基准测试
+            // 198.18.0.0/15 基准测试段：Clash/Surge 等代理的 fake-IP 默认落在该段，
+            // 若按保留地址拦截，会导致「开了代理后所有网址都被阻止」的误伤。
+            // 该段不可路由到真实内网，放行不影响 SSRF 防护（本机/内网/链路本地仍在黑名单）。
             u0 >= 240 -> BlockedReason.RESERVED_ADDRESS                        // 240/4 保留（含广播）
             else -> null
         }

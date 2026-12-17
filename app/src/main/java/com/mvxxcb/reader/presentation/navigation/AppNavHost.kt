@@ -4,7 +4,9 @@ package com.mvxxcb.reader.presentation.navigation
 // 底部导航三 Tab：书架 / 发现·导入 / 我的（01 架构图）。
 // MainActivity 集成（WP-M，04 §1 占位注释）：setContent { AppTheme { AppNavHost(container) } }
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Explore
@@ -117,10 +119,14 @@ fun AppNavHost(
             }
         },
     ) { padding ->
+        // 2.4.2：阅读器自己管理系统栏/边距（沉浸 + 工具栏均贴边），外层 Scaffold 的
+        // safeDrawing padding 不能套在阅读页上，否则工具栏展开时状态栏/导航栏区会露出 App 主题底色，
+        // 在浅色书页外形成上下两条深色"框"（用户反馈的挤压感根因）。
+        val contentPadding = if (currentRoute == Routes.READER) PaddingValues(0.dp) else padding
         NavHost(
             navController = navController,
             startDestination = Routes.SHELF,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(contentPadding),
         ) {
             composable(Routes.SHELF) {
                 ShelfScreen(

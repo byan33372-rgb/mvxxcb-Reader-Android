@@ -6,12 +6,14 @@ package com.mvxxcb.reader.ui.reader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,9 +44,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mvxxcb.reader.domain.model.Bookmark
+import com.mvxxcb.reader.reader.theme.ReaderTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,45 +61,61 @@ fun ReaderTopBar(
     visible: Boolean,
     bookTitle: String,
     chapterTitle: String,
+    theme: ReaderTheme,
     onBack: () -> Unit,
     onToggleBookmarkSheet: () -> Unit,
 ) {
+    // 2.4.2：工具栏随「阅读主题」取色（纸面/墨色），不再使用 App 主题的深色 Surface——
+    // 避免米色书页被上下两条深色实心框夹住。分隔用 10% 墨色细线，保持"纸面延伸"感。
+    val paper = Color(theme.background)
+    val ink = Color(theme.textPrimary)
+    val muted = Color(theme.textSecondary)
+    val divider = ink.copy(alpha = 0.10f)
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically { -it },
         exit = slideOutVertically { -it },
     ) {
-        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = ElevationTokens.Level2) {
-            // WP-INS（07 §6.2）：工具栏展开（系统栏 show）时顶栏避开状态栏/挖孔；沉浸隐藏时该 padding 自然为 0
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = MaterialTheme.spacing.xs, vertical = MaterialTheme.spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+        Surface(color = paper, tonalElevation = 0.dp) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // WP-INS（07 §6.2）：工具栏展开（系统栏 show）时顶栏避开状态栏/挖孔；沉浸隐藏时该 padding 自然为 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = MaterialTheme.spacing.xs, vertical = MaterialTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = ink)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = bookTitle.ifEmpty { "阅读中" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = chapterTitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // 简版书签入口（主 Agent 裁定 2）
+                    IconButton(onClick = onToggleBookmarkSheet) {
+                        Icon(Icons.Filled.Bookmarks, contentDescription = "书签", tint = ink)
+                    }
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = bookTitle.ifEmpty { "阅读中" },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = chapterTitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // 简版书签入口（主 Agent 裁定 2）
-                IconButton(onClick = onToggleBookmarkSheet) {
-                    Icon(Icons.Filled.Bookmarks, contentDescription = "书签")
-                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(divider),
+                )
             }
         }
     }
@@ -105,6 +126,7 @@ fun ReaderTopBar(
 fun ReaderBottomBar(
     visible: Boolean,
     progressText: String,
+    theme: ReaderTheme,
     hasPrevious: Boolean,
     hasNext: Boolean,
     isPrefetchingNext: Boolean,
@@ -120,13 +142,21 @@ fun ReaderBottomBar(
         enter = slideInVertically { it },
         exit = slideOutVertically { it },
     ) {
-        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = ElevationTokens.Level2) {
+        Surface(color = Color(theme.background), tonalElevation = 0.dp) {
+            val ink = Color(theme.textPrimary)
+            val muted = Color(theme.textSecondary)
             // WP-INS（07 §6.2）：底栏避开导航栏/手势区（三键导航与手势导航均由 navigationBars insets 覆盖）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding(),
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(ink.copy(alpha = 0.10f)),
+                )
                 Text(
                     text = buildString {
                         append(progressText)
@@ -134,7 +164,7 @@ fun ReaderBottomBar(
                         if (isPrefetchingNext) append(" · 预取下一章中…")
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = muted,
                     modifier = Modifier.padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
                 )
                 Row(
@@ -144,20 +174,34 @@ fun ReaderBottomBar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onPrevChapter, enabled = hasPrevious) {
+                    TextButton(
+                        onClick = onPrevChapter,
+                        enabled = hasPrevious,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = ink,
+                            disabledContentColor = ink.copy(alpha = 0.38f),
+                        ),
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = null)
                         Text("上一章")
                     }
                     IconButton(onClick = onOpenCatalog) {
-                        Icon(Icons.Filled.FormatListBulleted, contentDescription = "目录")
+                        Icon(Icons.Filled.FormatListBulleted, contentDescription = "目录", tint = ink)
                     }
                     IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = "书内搜索")
+                        Icon(Icons.Filled.Search, contentDescription = "书内搜索", tint = ink)
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Tune, contentDescription = "阅读设置")
+                        Icon(Icons.Filled.Tune, contentDescription = "阅读设置", tint = ink)
                     }
-                    TextButton(onClick = onNextChapter, enabled = hasNext) {
+                    TextButton(
+                        onClick = onNextChapter,
+                        enabled = hasNext,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = ink,
+                            disabledContentColor = ink.copy(alpha = 0.38f),
+                        ),
+                    ) {
                         Text("下一章")
                         Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null)
                     }
